@@ -11,3 +11,7 @@ Departure data is obtained from NJ Transit and stored on this app's own server (
 - Every Sunday `penn.tune()` replays weeks 2–4 of logged predictions with each setting nudged up and down, then checks the result on the most recent week (which it never tuned on). New settings are adopted only if the odds are clearly more accurate on both and the top pick is right at least as often. Every run is recorded in `penn.tuning_runs`; every settings version in `penn.model_params`.
 
 The SQL for this is in `sql/`.
+
+## Track assignment events
+
+Every time a track goes up or changes, `penn.track_events` records the train's delay at that moment and a compact snapshot of the whole board (each train's track, delay, Amtrak flag, and minutes to departure). `penn.departures` also keeps each train's first track and its delay when the track was posted. The `penn.displacements` view lines each assignment up with the train's usual track and shows who was holding that track at the time — the raw material for learning delay-driven reshuffles.
