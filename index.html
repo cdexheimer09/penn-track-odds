@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Penn Track Odds</title>
+<meta name="description" content="Live NY Penn NJ Transit departures with predicted boarding tracks.">
+<meta name="theme-color" content="#0e151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Track Odds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: a single column departure list; each train expands in place to show its track odds. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #142231;
+  --muted: #5d6b79;
+  --rule: #d9dfe5;
+  --accent: #1f5fa8;
+  --posted: #1d7a46;
+  --posted-bg: #e3f3e9;
+  --blocked: #b5442c;
+  --bar: #1f5fa8;
+  --bar-bg: #e6ecf2;
+  --warn-bg: #fff4dc;
+  --warn-ink: #7a5300;
+  --tile-bg: #1b2530;
+  --tile-fg: #f2f4f6;
+  --tile-posted: #7be0a4;
+  --tile-hinge: #0b1016;
+  --f-display: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+
+.lookup { display: flex; gap: 8px; }
+.lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.lookup button, .btn { font: 600 0.95rem var(--f-body); padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--surface); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.notice[hidden] { display: none; }
+.lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lines::-webkit-scrollbar { display: none; }
+.line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.line-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.line-chip .swatch { width: 9px; height: 9px; border-radius: 50%; }
+.demo { border: 1px dashed var(--muted); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; }
+
+.cols { display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; padding: 0 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+ol.board { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.board > li + li { border-top: 1px solid var(--rule); }
+.row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; align-items: center; padding: 12px; cursor: pointer; }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.time { font: 700 1.05rem var(--f-data); font-variant-numeric: tabular-nums; }
+.late { display: block; font: 500 0.72rem var(--f-data); color: var(--blocked); }
+.who { min-width: 0; display: grid; gap: 2px; }
+.dest { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+.chip { display: inline-block; font: 700 0.68rem var(--f-data); letter-spacing: 0.04em; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.trk { text-align: right; display: grid; justify-items: end; gap: 1px; }
+.trk .n { font: 700 1.5rem/1 var(--f-data); }
+.trk .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.trk.posted .n { color: var(--posted); }
+.trk.posted .lbl { color: var(--posted); }
+.trk .alt { font: 500 0.72rem var(--f-data); color: var(--muted); }
+
+.detail { padding: 4px 12px 14px; display: grid; gap: 10px; }
+.detail[hidden] { display: none; }
+.why { font-size: 0.85rem; color: var(--muted); }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 2.2rem 1fr 3rem; gap: 8px; align-items: center; font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.bar .t { font-weight: 700; }
+.bar .track-bg { height: 14px; background: var(--bar-bg); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--bar); border-radius: 3px; min-width: 2px; }
+.bar .pct { text-align: right; font-size: 0.85rem; }
+.bar .note { grid-column: 2 / 4; font: 0.75rem var(--f-body); color: var(--muted); margin-top: -3px; }
+.bar .note.block { color: var(--blocked); }
+.empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+
+footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .fill { transition: width .4s ease; } }
+
+/* Split-flap tiles: each character sits on its own tile with a hinge line across the middle. */
+.flaps { display: inline-flex; gap: 2px; align-items: center; }
+.flap { position: relative; display: inline-block; min-width: 0.78em; padding: 0.12em 0.06em 0.06em; text-align: center;
+  background: var(--tile-bg); color: var(--tile-fg); border-radius: 3px; font-family: var(--f-data); font-weight: 700;
+  line-height: 1.05; overflow: hidden; }
+.flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--tile-hinge); }
+.flap.sep { background: none; color: var(--ink); min-width: 0.32em; padding-inline: 0; }
+.flap.sep::after { display: none; }
+.trk.posted .flap { color: var(--tile-posted); }
+/* One flip: the top half folds down over the hinge as the next character drops in. */
+.flap.flip::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 50%; background: var(--tile-bg);
+  transform-origin: bottom; animation: flapfold 70ms linear forwards; filter: brightness(1.35); }
+@keyframes flapfold { from { transform: rotateX(0deg); } to { transform: rotateX(90deg); } }
+.time .flaps { font-size: 1.3rem; }
+.ampm { display: block; font: 600 0.66rem var(--f-data); color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
+.trk .n { font-size: 1.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Penn Track Odds</h1>
+    <div class="sub" id="status"><span>Loading the departure board…</span></div>
+  </header>
+
+  <form class="lookup" id="lookup">
+    <input id="trainInput" inputmode="numeric" autocomplete="off" placeholder="Train # (e.g. 3271)" aria-label="Train number">
+    <button type="submit">Odds</button>
+  </form>
+
+  <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
+
+  <div class="notice" id="notice" hidden></div>
+  <div class="demo" id="demo" hidden></div>
+
+  <div class="cols" aria-hidden="true"><span>Departs</span><span>Train</span><span>Track</span></div>
+  <ol class="board" id="board"><li class="empty">Loading the New York Penn departure board…</li></ol>
+
+  <footer>
+    <span>Odds come from where each train boarded on past days, weighted toward recent days, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. They sharpen as history builds.</span>
+    <span>Departure data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be real time; check the station boards before you board.</span>
+    <span id="health"></span>
+  </footer>
+</div>
+
+<script>
+// Penn Track Odds — standalone version. Reads a read-only feed from Supabase.
+const FEED = "https://dolgqiphvvniypkqcsxv.supabase.co/rest/v1/rpc";
+const KEY = "sb_publishable_-u5D9xwtU2UhgWHfN4qDhA_mm74GmhV"; // publishable key: safe to ship in a web page
+const LINE_COLORS = { NC:"#03A3DF", NE:"#DD3439", PR:"#DD3439", RV:"#F2A537", ME:"#08A652", GS:"#6f9e77", MC:"#E66859", AC:"#075AAA", BC:"#c9a400", ML:"#c9a400", PV:"#94219A", AM:"#5b6670" };
+const LINE_ABBR = { NC:"NJCL", NE:"NEC", PR:"PRIN", RV:"RARV", ME:"M&E", GS:"GLAD", MC:"MOBO", AC:"ACRL", BC:"BERG", ML:"MAIN", PV:"PASC" };
+const LINE_LABEL = { NC:"NJ Coast", NE:"Northeast Corridor", PR:"Princeton", RV:"Raritan Valley", ME:"Morris & Essex", GS:"Gladstone",
+  MC:"Montclair-Boonton", AC:"Atlantic City", BC:"Bergen County", ML:"Main Line", PV:"Pascack Valley" };
+const $ = (id) => document.getElementById(id);
+let rows = [], open = null, detailCache = {};
+
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const pct = (p) => p == null ? "" : Math.round(Number(p) * 100) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+// NJ Transit sends symbols as numeric codes (e.g. &#9992 for the airport plane); show them as the symbols.
+const decodeCodes = (s) => String(s ?? "").replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(+n));
+
+async function rpc(name, args = {}) {
+  const r = await fetch(`${FEED}/${name}`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`Feed answered ${r.status}`);
+  return r.json();
+}
+
+function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+// --- Split-flap board -------------------------------------------------------
+const DIGITS = "0123456789", LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const lastShown = {};
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function flapHTML(str, key) {
+  const chars = [...String(str)].map(c =>
+    /[A-Za-z0-9]/.test(c) ? `<span class="flap" data-c="${esc(c)}">${esc(c)}</span>` : `<span class="flap sep">${esc(c)}</span>`).join("");
+  return `<span class="flaps" data-key="${esc(key)}" data-val="${esc(str)}" aria-label="${esc(str)}">${chars}</span>`;
+}
+function flipTile(tile, steps) {
+  const final = tile.dataset.c, set = /\d/.test(final) ? DIGITS : LETTERS;
+  let i = 0;
+  const tick = () => {
+    if (!tile.isConnected) return;
+    const last = i >= steps;
+    tile.textContent = last ? final : set[Math.floor(Math.random() * set.length)];
+    tile.classList.remove("flip"); void tile.offsetWidth; tile.classList.add("flip");
+    if (!last) { i++; setTimeout(tick, 60); }
+    else setTimeout(() => tile.classList.remove("flip"), 80);
+  };
+  tick();
+}
+function animateFlaps(root) {
+  root.querySelectorAll(".flaps").forEach((el, rowIdx) => {
+    const { key, val } = el.dataset;
+    if (lastShown[key] === val) return;
+    lastShown[key] = val;
+    if (reduceMotion) return;
+    el.querySelectorAll(".flap:not(.sep)").forEach((tile, i) => {
+      setTimeout(() => flipTile(tile, 4 + i * 2 + Math.floor(Math.random() * 3)), Math.min(rowIdx, 12) * 45);
+    });
+  });
+}
+
+function trackCell(r) {
+  if (r.track) return `<div class="trk posted"><span class="n">${flapHTML(r.track, r.train_id + ":trk")}</span><span class="lbl">Posted</span></div>`;
+  if (r.top_track) return `<div class="trk"><span class="n">${flapHTML(r.top_track, r.train_id + ":trk")}</span><span class="lbl">${pct(r.top_prob)} likely</span>${r.second_track ? `<span class="alt">or ${esc(r.second_track)} · ${pct(r.second_prob)}</span>` : ""}</div>`;
+  return `<div class="trk"><span class="n">–</span><span class="lbl">Learning</span></div>`;
+}
+
+// --- Line filter (remembered on this device) ---------------------------------
+let lineFilter = "";
+try { lineFilter = localStorage.getItem("penn.line") || ""; } catch (_) {}
+function setLine(code) {
+  lineFilter = code;
+  try { code ? localStorage.setItem("penn.line", code) : localStorage.removeItem("penn.line"); } catch (_) {}
+  renderBoard();
+}
+function renderLines() {
+  const codes = [...new Set(rows.map(r => r.line_code).filter(Boolean))];
+  if (lineFilter && !codes.includes(lineFilter)) codes.unshift(lineFilter);
+  const chip = (code, label) => `<button type="button" class="line-chip" data-line="${esc(code)}" aria-pressed="${lineFilter === code}">${
+    code ? `<span class="swatch" style="background:${LINE_COLORS[code] || "#5b6670"}"></span>` : ""}${esc(label)}</button>`;
+  $("lines").innerHTML = chip("", "All lines") + codes.map(c => chip(c, LINE_LABEL[c] || c)).join("");
+}
+$("lines").addEventListener("click", (e) => {
+  const btn = e.target.closest(".line-chip"); if (!btn) return;
+  setLine(btn.dataset.line === lineFilter ? "" : btn.dataset.line);
+});
+
+function renderBoard() {
+  const b = $("board");
+  renderLines();
+  if (!rows.length) { b.innerHTML = `<li class="empty">No NJ Transit departures on the board right now.</li>`; return; }
+  const visible = lineFilter ? rows.filter(r => r.line_code === lineFilter) : rows;
+  if (!visible.length) { b.innerHTML = `<li class="empty">No ${esc(LINE_LABEL[lineFilter] || lineFilter)} trains on the board right now. The board lists the next 19 departures from Penn.</li>`; return; }
+  b.innerHTML = visible.map(r => {
+    const late = r.sec_late > 60 ? `<span class="late">+${Math.round(r.sec_late / 60)} min</span>` : "";
+    const code = r.line_code || "";
+    const chip = `<span class="chip" style="background:${LINE_COLORS[code] || "#5b6670"}">${esc(LINE_ABBR[code] || (r.line_name || "").slice(0, 5).toUpperCase())}</span>`;
+    const isOpen = open === r.train_id;
+    const [hm, ap] = fmtTime(r.sched_dep).split(" ");
+    return `<li>
+      <button class="row" data-train="${esc(r.train_id)}" aria-expanded="${isOpen}">
+        <div class="time">${flapHTML(hm, r.train_id + ":time")}<span class="ampm">${esc(ap || "")}</span>${late}</div>
+        <div class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span><span class="meta">${chip}<span>#${esc(r.train_id)}</span>${r.status ? `<span>${esc(r.status)}</span>` : ""}</span></div>
+        ${trackCell(r)}
+      </button>
+      <div class="detail" id="d-${esc(r.train_id)}" ${isOpen ? "" : "hidden"}>${detailCache[r.train_id] || ""}</div>
+    </li>`;
+  }).join("");
+  animateFlaps(b);
+}
+
+function detailHtml(train, preds) {
+  if (!preds.length) return `<p class="why">Still learning this train. Odds appear once it, or a similar train on the same line, has been seen boarding on an earlier day.</p>`;
+  if (preds[0].basis === "posted") return `<p class="why">Track ${esc(preds[0].track)} is posted. Head there.</p>`;
+  const totalHist = preds.reduce((s, p) => s + (p.history_n || 0), 0);
+  const why = totalHist ? `Based on ${totalHist} past boarding${totalHist === 1 ? "" : "s"} of train ${esc(train)}, plus similar trains, adjusted for tracks in use right now.`
+                        : `No past boardings of train ${esc(train)} yet, so this leans on similar trains (same line and destination, similar time) and tracks in use now.`;
+  const shown = preds.filter(p => Number(p.probability) >= 0.01 || p.occupied_by).slice(0, 8);
+  const max = Math.max(...shown.map(p => Number(p.probability)), 0.0001);
+  return `<p class="why">${why}</p><div class="bars">${shown.map(p => `
+    <div class="bar"><span class="t">${esc(p.track)}</span>
+      <span class="track-bg"><span class="fill" style="display:block;width:${(Number(p.probability) / max * 100).toFixed(1)}%"></span></span>
+      <span class="pct">${pct(p.probability)}</span>
+      ${p.occupied_by ? `<span class="note block">In use: ${esc(p.occupied_by)}</span>` : (p.history_n ? `<span class="note">Boarded here ${p.history_n}×</span>` : "")}
+    </div>`).join("")}</div>`;
+}
+
+async function loadDetail(train) {
+  if (!/^[A-Za-z0-9]{1,8}$/.test(train)) return;
+  const el = $("d-" + train);
+  if (el && !detailCache[train]) el.innerHTML = `<p class="why">Working out the odds…</p>`;
+  try { detailCache[train] = detailHtml(train, await rpc("penn_predict", { p_train: train })); }
+  catch (e) { detailCache[train] = `<p class="why">Couldn't load the odds right now. Try again in a moment.</p>`; }
+  const target = $("d-" + train);
+  if (target) target.innerHTML = detailCache[train];
+}
+
+$("board").addEventListener("click", (e) => {
+  const btn = e.target.closest(".row"); if (!btn || !btn.dataset.train) return;
+  const t = btn.dataset.train;
+  open = open === t ? null : t;
+  renderBoard();
+  if (open) loadDetail(open);
+});
+
+$("lookup").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("trainInput").value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,8}$/.test(t)) { showNotice("Enter a train number like 3271."); return; }
+  showNotice("");
+  const hit = rows.find(r => r.train_id === t);
+  if (hit) { open = t; if (lineFilter && hit.line_code !== lineFilter) setLine(""); else renderBoard(); loadDetail(t); $("d-" + t)?.scrollIntoView({ block: "nearest" }); return; }
+  open = t;
+  $("adhoc")?.remove();
+  $("board").insertAdjacentHTML("afterbegin", `<li id="adhoc"><div class="row" style="cursor:default"><div class="time">—</div><div class="who"><span class="dest">Train #${esc(t)}</span><span class="meta">Not on the board yet (it lists the next 19 departures)</span></div><div class="trk"><span class="lbl">Odds below</span></div></div><div class="detail" id="d-${esc(t)}"></div></li>`);
+  delete detailCache[t];
+  loadDetail(t);
+});
+
+function applyBoard(data) {
+  rows = (data.rows || []);
+  const polled = data.last_ok ? fmtTime(data.last_ok) : null;
+  $("status").innerHTML = polled
+    ? `<span>Board as of <b>${polled}</b></span><span>${data.days || 0} day${data.days === 1 ? "" : "s"} of history</span>`
+    : `<span>Waiting for the first update from NJ Transit</span>`;
+  const stale = data.last_ok && (Date.now() - new Date(data.last_ok)) > 5 * 60000;
+  if (data.feed_state === "login_failed" || data.feed_state === "no_login") showNotice("The data collector can't log in to NJ Transit right now, so the board may be out of date.");
+  else if (stale) showNotice("The board hasn't updated in over 5 minutes. NJ Transit's feed may be down.");
+  else showNotice("");
+  $("health").textContent = data.trains_seen ? `${data.trains_seen} train departures recorded so far.` : "";
+  renderBoard();
+  if (open && rows.some(r => r.train_id === open)) { delete detailCache[open]; loadDetail(open); }
+}
+
+let failures = 0;
+async function refresh() {
+  if (document.hidden) return;
+  try { applyBoard(await rpc("penn_board")); failures = 0; }
+  catch (e) {
+    failures++;
+    if (!rows.length) $("board").innerHTML = `<li class="empty">Couldn't load the board. Check your connection; it retries every 30 seconds.</li>`;
+    if (failures > 1) showNotice("Couldn't reach the departure feed. Retrying every 30 seconds.");
+  }
+}
+refresh();
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
