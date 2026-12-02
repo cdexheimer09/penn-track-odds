@@ -63,6 +63,10 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-
 .sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .sub b { color: var(--ink); font-weight: 600; }
 .sub .quiet { color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs a { font: 600 0.85rem var(--f-body); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
 
 .lookup { display: flex; gap: 8px; }
 .lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
@@ -135,6 +139,10 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
 <body>
 <div class="wrap">
   <header>
+    <nav class="tabs" aria-label="Pages">
+      <a href="./" aria-current="page">Board</a>
+      <a href="picks.html">Picks</a>
+    </nav>
     <h1>Penn Track Odds</h1>
     <div class="sub" id="status"><span>Loading the departure board…</span></div>
   </header>

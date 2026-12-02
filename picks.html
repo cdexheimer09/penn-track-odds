@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Track Picks · Penn Track Odds</title>
+<meta name="description" content="Guess which track your NJ Transit train will board on at NY Penn.">
+<meta name="theme-color" content="#0e151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Track Odds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: a single column departure list; each train expands in place to show its track odds. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #142231;
+  --muted: #5d6b79;
+  --rule: #d9dfe5;
+  --accent: #1f5fa8;
+  --posted: #1d7a46;
+  --posted-bg: #e3f3e9;
+  --blocked: #b5442c;
+  --bar: #1f5fa8;
+  --bar-bg: #e6ecf2;
+  --warn-bg: #fff4dc;
+  --warn-ink: #7a5300;
+  --tile-bg: #1b2530;
+  --tile-fg: #f2f4f6;
+  --tile-posted: #7be0a4;
+  --tile-hinge: #0b1016;
+  --f-display: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+.sub .quiet { color: var(--muted); }
+
+.lookup { display: flex; gap: 8px; }
+.lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.lookup button, .btn { font: 600 0.95rem var(--f-body); padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--surface); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.notice[hidden] { display: none; }
+.lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lines::-webkit-scrollbar { display: none; }
+.line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.line-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.line-chip .swatch { width: 9px; height: 9px; border-radius: 50%; }
+.demo { border: 1px dashed var(--muted); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; }
+
+.cols { display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; padding: 0 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+ol.board { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.board > li + li { border-top: 1px solid var(--rule); }
+.row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; align-items: center; padding: 12px; cursor: pointer; }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.time { font: 700 1.05rem var(--f-data); font-variant-numeric: tabular-nums; }
+.late { display: block; font: 500 0.72rem var(--f-data); color: var(--blocked); }
+.who { min-width: 0; display: grid; gap: 2px; }
+.dest { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+.chip { display: inline-block; font: 700 0.68rem var(--f-data); letter-spacing: 0.04em; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.trk { text-align: right; display: grid; justify-items: end; gap: 1px; }
+.trk .n { font: 700 1.5rem/1 var(--f-data); }
+.trk .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.trk.posted .n { color: var(--posted); }
+.trk.posted .lbl { color: var(--posted); }
+.trk .alt { font: 500 0.72rem var(--f-data); color: var(--muted); }
+
+.detail { padding: 4px 12px 14px; display: grid; gap: 10px; }
+.detail[hidden] { display: none; }
+.why { font-size: 0.85rem; color: var(--muted); }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 2.2rem 1fr 3rem; gap: 8px; align-items: center; font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.bar .t { font-weight: 700; }
+.bar .track-bg { height: 14px; background: var(--bar-bg); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--bar); border-radius: 3px; min-width: 2px; }
+.bar .pct { text-align: right; font-size: 0.85rem; }
+.bar .note { grid-column: 2 / 4; font: 0.75rem var(--f-body); color: var(--muted); margin-top: -3px; }
+.bar .note.block { color: var(--blocked); }
+.empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+
+footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .fill { transition: width .4s ease; } }
+
+/* Split-flap tiles: each character sits on its own tile with a hinge line across the middle. */
+.flaps { display: inline-flex; gap: 2px; align-items: center; }
+.flap { position: relative; display: inline-block; min-width: 0.78em; padding: 0.12em 0.06em 0.06em; text-align: center;
+  background: var(--tile-bg); color: var(--tile-fg); border-radius: 3px; font-family: var(--f-data); font-weight: 700;
+  line-height: 1.05; overflow: hidden; }
+.flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--tile-hinge); }
+.flap.sep { background: none; color: var(--ink); min-width: 0.32em; padding-inline: 0; }
+.flap.sep::after { display: none; }
+.trk.posted .flap { color: var(--tile-posted); }
+/* One flip: the top half folds down over the hinge as the next character drops in. */
+.flap.flip::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 50%; background: var(--tile-bg);
+  transform-origin: bottom; animation: flapfold 70ms linear forwards; filter: brightness(1.35); }
+@keyframes flapfold { from { transform: rotateX(0deg); } to { transform: rotateX(90deg); } }
+.time .flaps { font-size: 1.3rem; }
+.ampm { display: block; font: 600 0.66rem var(--f-data); color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
+.trk .n { font-size: 1.9rem; }
+</style>
+<style>
+/* Picks page: same tokens as the board; each open train is a card with tappable track tiles. */
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs a { font: 600 0.85rem var(--f-body); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.intro { margin: 0; color: var(--muted); font-size: 0.9rem; max-width: 60ch; }
+h2 { font: 800 0.78rem var(--f-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 6px 0 8px; }
+section { display: grid; }
+
+ol.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
+.card.mine { border-color: var(--accent); }
+.card-top { display: grid; grid-template-columns: 5.8rem 1fr; gap: 12px; align-items: center; }
+.crowdline { font-size: 0.78rem; color: var(--muted); }
+.crowdline b { color: var(--ink); }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.tile { all: unset; box-sizing: border-box; cursor: pointer; min-width: 3.4rem; padding: 6px 8px 5px; border-radius: 8px;
+  border: 1px solid var(--rule); background: var(--bg); display: grid; justify-items: center; gap: 1px; text-align: center; }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile .tn { font: 700 1.25rem/1.1 var(--f-data); }
+.tile .tp { font: 600 0.68rem var(--f-data); color: var(--muted); }
+.tile .tc { font: 500 0.66rem var(--f-body); color: var(--muted); }
+.tiles .tile { min-height: 3.6rem; align-content: center; }
+.tile[aria-pressed="true"] { background: var(--tile-bg); border-color: var(--tile-bg); }
+.tile[aria-pressed="true"] .tn { color: var(--tile-posted); }
+.tile[aria-pressed="true"] .tp, .tile[aria-pressed="true"] .tc { color: var(--tile-fg); opacity: .8; }
+.tile.more { min-width: auto; align-content: center; }
+.tile.more .tn { font: 600 0.8rem var(--f-body); }
+.grid21 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.grid21 .tile { min-width: 0; padding: 7px 0 5px; }
+.grid21 .tile .tn { font-size: 1rem; }
+.clear { all: unset; cursor: pointer; font-size: 0.75rem; color: var(--accent); text-decoration: underline; justify-self: start; }
+
+.res-head, .res { display: grid; grid-template-columns: minmax(0, 1fr) 2.4rem 2.6rem 3.3rem 2.6rem; gap: 6px; align-items: center; }
+.res-head { padding: 0 12px 4px; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.res-head span:not(:first-child) { text-align: center; }
+ol.results { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.results > li + li { border-top: 1px solid var(--rule); }
+.res { padding: 10px 12px; }
+.res .who { min-width: 0; }
+.res .dest { font-size: 0.88rem; }
+.res .cell { text-align: center; font: 700 0.95rem var(--f-data); }
+.res .cell small { display: block; font: 500 0.62rem var(--f-body); color: var(--muted); }
+.res .hit { color: var(--posted); }
+.res .miss { color: var(--muted); }
+.res .miss .v { text-decoration: line-through; text-decoration-thickness: 1px; }
+.res .none { color: var(--muted); font-weight: 500; }
+.res .actual .flap { font-size: 1rem; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Board</a>
+      <a href="picks.html" aria-current="page">Picks</a>
+    </nav>
+    <h1>Track Picks</h1>
+    <p class="intro">Guess each train's track before it's posted. No points, just bragging rights: see how you, everyone else on the site, and the app's odds do.</p>
+  </header>
+
+  <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
+  <div class="notice" id="notice" hidden></div>
+
+  <section aria-labelledby="open-h">
+    <h2 id="open-h">Open for picks</h2>
+    <ol class="cards" id="open"><li class="empty">Loading upcoming trains…</li></ol>
+  </section>
+
+  <section aria-labelledby="res-h">
+    <h2 id="res-h">Today's results</h2>
+    <div class="res-head" aria-hidden="true"><span>Train</span><span>Track</span><span>You</span><span>Crowd</span><span>Odds</span></div>
+    <ol class="results" id="results"><li class="empty">Results show up here once tracks are posted for trains you or others picked.</li></ol>
+  </section>
+
+  <footer>
+    <span>Picks close when NJ Transit posts the track. Everyone's picks are shown only as totals; your phone keeps a random ID so you can change your own pick.</span>
+    <span>Departure data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be real time.</span>
+  </footer>
+</div>
+<script>
+// Track Picks: guess the track before it's posted. Reads/writes through the read-only feed's pick functions.
+const FEED = "https://dolgqiphvvniypkqcsxv.supabase.co/rest/v1/rpc";
+const KEY = "sb_publishable_-u5D9xwtU2UhgWHfN4qDhA_mm74GmhV"; // publishable key: safe to ship in a web page
+const LINE_COLORS = { NC:"#03A3DF", NE:"#DD3439", PR:"#DD3439", RV:"#F2A537", ME:"#08A652", GS:"#6f9e77", MC:"#E66859", AC:"#075AAA", BC:"#c9a400", ML:"#c9a400", PV:"#94219A", AM:"#5b6670" };
+const LINE_ABBR = { NC:"NJCL", NE:"NEC", PR:"PRIN", RV:"RARV", ME:"M&E", GS:"GLAD", MC:"MOBO", AC:"ACRL", BC:"BERG", ML:"MAIN", PV:"PASC" };
+const LINE_LABEL = { NC:"NJ Coast", NE:"Northeast Corridor", PR:"Princeton", RV:"Raritan Valley", ME:"Morris & Essex", GS:"Gladstone",
+  MC:"Montclair-Boonton", AC:"Atlantic City", BC:"Bergen County", ML:"Main Line", PV:"Pascack Valley" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const decodeCodes = (s) => String(s ?? "").replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(+n));
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const pct = (p) => { const v = Math.round(Number(p) * 100); return v < 1 ? "<1%" : v + "%"; };
+
+// A random ID for this phone, so it can change its own picks. Not tied to any person.
+function deviceId() {
+  try {
+    let id = localStorage.getItem("penn.device");
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
+        (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+      localStorage.setItem("penn.device", id);
+    }
+    return id;
+  } catch (_) {
+    return window.__pennDevice ||= (crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-" + Date.now().toString(16).padStart(12, "0").slice(-12));
+  }
+}
+const DEVICE = deviceId();
+
+async function rpc(name, args = {}) {
+  const r = await fetch(`${FEED}/${name}`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args), cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`Feed answered ${r.status}`);
+  return r.json();
+}
+function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+// --- Split-flap times (same as the board) ------------------------------------
+const DIGITS = "0123456789", LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", lastShown = {};
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function flapHTML(str, key) {
+  const chars = [...String(str)].map(c =>
+    /[A-Za-z0-9]/.test(c) ? `<span class="flap" data-c="${esc(c)}">${esc(c)}</span>` : `<span class="flap sep">${esc(c)}</span>`).join("");
+  return `<span class="flaps" data-key="${esc(key)}" data-val="${esc(str)}" aria-label="${esc(str)}">${chars}</span>`;
+}
+function flipTile(tile, steps) {
+  const final = tile.dataset.c, set = /\d/.test(final) ? DIGITS : LETTERS;
+  let i = 0;
+  const tick = () => {
+    if (!tile.isConnected) return;
+    const last = i >= steps;
+    tile.textContent = last ? final : set[Math.floor(Math.random() * set.length)];
+    tile.classList.remove("flip"); void tile.offsetWidth; tile.classList.add("flip");
+    if (!last) { i++; setTimeout(tick, 60); } else setTimeout(() => tile.classList.remove("flip"), 80);
+  };
+  tick();
+}
+function animateFlaps(root) {
+  root.querySelectorAll(".flaps").forEach((el, idx) => {
+    const { key, val } = el.dataset;
+    if (lastShown[key] === val) return;
+    lastShown[key] = val;
+    if (reduceMotion) return;
+    el.querySelectorAll(".flap:not(.sep)").forEach((tile, i) =>
+      setTimeout(() => flipTile(tile, 4 + i * 2 + Math.floor(Math.random() * 3)), Math.min(idx, 12) * 45));
+  });
+}
+
+// --- State -------------------------------------------------------------------
+let open = [], results = [], expanded = new Set(), busy = new Set();
+let lineFilter = "";
+try { lineFilter = localStorage.getItem("penn.line") || ""; } catch (_) {}
+function setLine(code) {
+  lineFilter = code;
+  try { code ? localStorage.setItem("penn.line", code) : localStorage.removeItem("penn.line"); } catch (_) {}
+  render();
+}
+$("lines").addEventListener("click", (e) => {
+  const btn = e.target.closest(".line-chip"); if (!btn) return;
+  setLine(btn.dataset.line === lineFilter ? "" : btn.dataset.line);
+});
+function renderLines() {
+  const codes = [...new Set([...open, ...results].map(r => r.line_code).filter(c => c && c !== "AM"))];
+  if (lineFilter && !codes.includes(lineFilter)) codes.unshift(lineFilter);
+  const chip = (code, label) => `<button type="button" class="line-chip" data-line="${esc(code)}" aria-pressed="${lineFilter === code}">${
+    code ? `<span class="swatch" style="background:${LINE_COLORS[code] || "#5b6670"}"></span>` : ""}${esc(label)}</button>`;
+  $("lines").innerHTML = chip("", "All lines") + codes.map(c => chip(c, LINE_LABEL[c] || c)).join("");
+}
+const lineChip = (code, name) =>
+  `<span class="chip" style="background:${LINE_COLORS[code] || "#5b6670"}">${esc(LINE_ABBR[code] || (name || "").slice(0, 5).toUpperCase())}</span>`;
+
+// --- Open trains -------------------------------------------------------------
+function tileHTML(train, t, prob, crowdN, mine) {
+  return `<button type="button" class="tile" data-train="${esc(train)}" data-track="${esc(t)}" aria-pressed="${mine}"
+      aria-label="Track ${esc(t)}${prob != null ? ", " + pct(prob) + " odds" : ""}${crowdN ? ", " + crowdN + " picked" : ""}">
+    <span class="tn">${esc(t)}</span>
+    ${prob != null && prob >= 0.01 ? `<span class="tp">${pct(prob)}</span>` : ""}
+    ${crowdN ? `<span class="tc">${crowdN + (crowdN === 1 ? " pick" : " picks")}</span>` : ""}
+  </button>`;
+}
+function cardHTML(r) {
+  const probs = (r.probs || []).filter(p => Number(p.p) >= 0.01);
+  const probOf = Object.fromEntries((r.probs || []).map(p => [p.t, Number(p.p)]));
+  const crowd = r.crowd || {};
+  const learning = !probs.length;
+  const isOpen = expanded.has(r.train_id) || learning;
+  const quick = probs.slice(0, 4).map(p => p.t);
+  if (r.my_pick && !quick.includes(r.my_pick)) quick.push(r.my_pick);
+  const [hm, ap] = fmtTime(r.sched_dep).split(" ");
+  const late = r.sec_late > 60 ? `<span class="late">+${Math.round(r.sec_late / 60)} min</span>` : "";
+  const crowdTop = Object.entries(crowd).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const crowdLine = r.crowd_n
+    ? `<b>${r.crowd_n}</b> pick${r.crowd_n === 1 ? "" : "s"} so far · most picked <b>${esc(crowdTop[0])}</b>`
+    : "No picks yet. Be the first.";
+  const tiles = isOpen
+    ? `<div class="grid21">${Array.from({ length: 21 }, (_, i) => String(i + 1)).map(t =>
+        tileHTML(r.train_id, t, probOf[t] ?? null, crowd[t] || 0, r.my_pick === t)).join("")}</div>
+       ${learning ? `<span class="crowdline">The app is still learning this train, so no odds yet. Go with your gut.</span>`
+                  : `<button type="button" class="clear" data-less="${esc(r.train_id)}">Show fewer tracks</button>`}`
+    : `<div class="tiles">${quick.map(t => tileHTML(r.train_id, t, probOf[t] ?? null, crowd[t] || 0, r.my_pick === t)).join("")}
+        <button type="button" class="tile more" data-more="${esc(r.train_id)}"><span class="tn">Other…</span></button></div>`;
+  return `<li class="card${r.my_pick ? " mine" : ""}">
+    <div class="card-top">
+      <div class="time">${flapHTML(hm, r.train_id + ":time")}<span class="ampm">${esc(ap || "")}</span>${late}</div>
+      <div class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span>
+        <span class="meta">${lineChip(r.line_code, r.line_name)}<span>#${esc(r.train_id)}</span>${r.status ? `<span>${esc(r.status)}</span>` : ""}</span>
+        <span class="crowdline">${crowdLine}</span></div>
+    </div>
+    ${tiles}
+    ${r.my_pick ? `<button type="button" class="clear" data-clear="${esc(r.train_id)}">Remove my pick (track ${esc(r.my_pick)})</button>` : ""}
+  </li>`;
+}
+
+// --- Results -----------------------------------------------------------------
+function resCell(pick, actual, label) {
+  if (!pick) return `<span class="cell none">–<small>${label}</small></span>`;
+  const hit = pick === actual;
+  return `<span class="cell ${hit ? "hit" : "miss"}" aria-label="${label} ${esc(pick)}, ${hit ? "right" : "wrong"}"><span class="v">${hit ? "✓" : ""}${esc(pick)}</span><small>${label}</small></span>`;
+}
+function resultHTML(r) {
+  return `<li class="res">
+    <span class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span>
+      <span class="meta">${lineChip(r.line_code)}<span>${fmtTime(r.sched_dep)}</span></span></span>
+    <span class="cell actual">${flapHTML(r.actual, r.train_id + ":res")}</span>
+    ${resCell(r.my_pick, r.actual, "you")}
+    ${resCell(r.crowd_n ? r.crowd_top : null, r.actual, r.crowd_n ? r.crowd_n + " pick" + (r.crowd_n === 1 ? "" : "s") : "crowd")}
+    ${resCell(r.model_top, r.actual, "odds")}
+  </li>`;
+}
+
+function render() {
+  renderLines();
+  const keep = (r) => !lineFilter || r.line_code === lineFilter;
+  const o = open.filter(keep), res = results.filter(keep);
+  $("open").innerHTML = o.length ? o.map(cardHTML).join("")
+    : `<li class="empty">${open.length ? `No ${esc(LINE_LABEL[lineFilter] || lineFilter)} trains open for picks right now.` : "No trains are open for picks right now. Check back closer to the next departures."}</li>`;
+  $("results").innerHTML = res.length ? res.map(resultHTML).join("")
+    : `<li class="empty">Results show up here once tracks are posted for trains you or others picked.</li>`;
+  animateFlaps(document);
+}
+
+// --- Actions -----------------------------------------------------------------
+async function pick(train, track) {
+  if (busy.has(train)) return;
+  const row = open.find(r => r.train_id === train); if (!row) return;
+  const prev = { my_pick: row.my_pick, crowd: { ...row.crowd }, crowd_n: row.crowd_n };
+  // Show it right away; the server's answer replaces it.
+  if (row.my_pick) { row.crowd[row.my_pick] = Math.max(0, (row.crowd[row.my_pick] || 1) - 1); if (!row.crowd[row.my_pick]) delete row.crowd[row.my_pick]; row.crowd_n--; }
+  if (track) { row.crowd[track] = (row.crowd[track] || 0) + 1; row.crowd_n++; }
+  row.my_pick = track; expanded.delete(train); render();
+  busy.add(train);
+  try {
+    const res = await rpc("penn_pick", { p_train: train, p_track: track, p_device: DEVICE });
+    if (res.ok) {
+      row.my_pick = res.my_pick; row.crowd = res.crowd || {};
+      row.crowd_n = Object.values(row.crowd).reduce((a, b) => a + b, 0);
+      showNotice("");
+    } else {
+      Object.assign(row, prev);
+      showNotice(res.reason === "closed" ? `Picks are closed for #${train}: the track is up or the train has left.`
+        : res.reason === "limit" ? "That's the limit on picks from this phone for today."
+        : "That pick didn't go through. Try again.");
+      if (res.reason === "closed") refresh();
+    }
+  } catch (_) {
+    Object.assign(row, prev);
+    showNotice("Couldn't save your pick. Check your connection and try again.");
+  } finally { busy.delete(train); render(); }
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest(".tile[data-track]");
+  if (t) { const r = open.find(x => x.train_id === t.dataset.train); pick(t.dataset.train, r && r.my_pick === t.dataset.track ? null : t.dataset.track); return; }
+  const more = e.target.closest("[data-more]"); if (more) { expanded.add(more.dataset.more); render(); return; }
+  const less = e.target.closest("[data-less]"); if (less) { expanded.delete(less.dataset.less); render(); return; }
+  const clr = e.target.closest("[data-clear]"); if (clr) pick(clr.dataset.clear, null);
+});
+
+let failures = 0;
+async function refresh() {
+  if (document.hidden || busy.size) return;
+  try {
+    const data = await rpc("penn_picks", { p_device: DEVICE });
+    open = data.open || []; results = data.results || [];
+    failures = 0;
+    const stale = data.last_ok && (Date.now() - new Date(data.last_ok)) > 5 * 60000;
+    showNotice(stale ? "The board hasn't updated in over 5 minutes. NJ Transit's feed may be down." : "");
+    render();
+  } catch (_) {
+    failures++;
+    if (!open.length) $("open").innerHTML = `<li class="empty">Couldn't load trains. Check your connection; it retries every 30 seconds.</li>`;
+    if (failures > 1) showNotice("Couldn't reach the departure feed. Retrying every 30 seconds.");
+  }
+}
+refresh();
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
