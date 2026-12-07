@@ -161,7 +161,7 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   <ol class="board" id="board"><li class="empty">Loading the New York Penn departure board…</li></ol>
 
   <footer>
-    <span>Odds come from where each train boarded on past days, weighted toward recent days, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. They sharpen as history builds.</span>
+    <span>Odds start from how often each track is used for NJ Transit trains on that line at that time of day, nudged by the train's own record, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. Track assignments at Penn change a lot day to day, so even a good pick is right only some of the time.</span>
     <span>Departure data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be real time; check the station boards before you board.</span>
     <span id="health"></span>
   </footer>
@@ -234,7 +234,7 @@ function animateFlaps(root) {
 function trackCell(r) {
   if (r.track) return `<div class="trk posted"><span class="n">${flapHTML(r.track, r.train_id + ":trk")}</span><span class="lbl">Posted</span></div>`;
   if (r.top_track) return `<div class="trk"><span class="n">${flapHTML(r.top_track, r.train_id + ":trk")}</span><span class="lbl">${pct(r.top_prob)} likely</span>${r.second_track ? `<span class="alt">or ${esc(r.second_track)} · ${pct(r.second_prob)}</span>` : ""}</div>`;
-  return `<div class="trk"><span class="n">–</span><span class="lbl">Learning</span></div>`;
+  return `<div class="trk"><span class="n">–</span><span class="lbl">No odds yet</span></div>`;
 }
 
 // --- Line filter (remembered on this device) ---------------------------------
@@ -282,11 +282,11 @@ function renderBoard() {
 }
 
 function detailHtml(train, preds) {
-  if (!preds.length) return `<p class="why">Still learning this train. Odds appear once it, or a similar train on the same line, has been seen boarding on an earlier day.</p>`;
+  if (!preds.length) return `<p class="why">No odds for this train right now. Try again in a minute.</p>`;
   if (preds[0].basis === "posted") return `<p class="why">Track ${esc(preds[0].track)} is posted. Head there.</p>`;
   const totalHist = preds.reduce((s, p) => s + (p.history_n || 0), 0);
-  const why = totalHist ? `Based on ${totalHist} past boarding${totalHist === 1 ? "" : "s"} of train ${esc(train)}, plus similar trains, adjusted for tracks in use right now.`
-                        : `No past boardings of train ${esc(train)} yet, so this leans on similar trains (same line and destination, similar time) and tracks in use now.`;
+  const why = totalHist ? `Based on how often each track is used for this line at this time of day, nudged by ${totalHist} past boarding${totalHist === 1 ? "" : "s"} of train ${esc(train)}, and adjusted for tracks in use right now.`
+                        : `Based on how often each track is used for this line at this time of day, adjusted for tracks in use right now. Train ${esc(train)} hasn't been seen boarding before.`;
   const shown = preds.filter(p => Number(p.probability) >= 0.01 || p.occupied_by).slice(0, 8);
   const max = Math.max(...shown.map(p => Number(p.probability)), 0.0001);
   return `<p class="why">${why}</p><div class="bars">${shown.map(p => `
@@ -330,7 +330,7 @@ $("lookup").addEventListener("submit", (e) => {
 });
 
 function accuracyText(a) {
-  if (!a || !a.n || a.n < 20) return `<span>Accuracy shows after a few days of predictions</span>`;
+  if (!a || !a.n || a.n < 20) return `<span>Accuracy for the new model shows after a day of predictions</span>`;
   return `<span>Top pick right <b>${Math.round(a.top1 * 100)}%</b> of the time · top two <b>${Math.round(a.top2 * 100)}%</b> <span class="quiet">(last ${a.days} days, ${a.n} trains)</span></span>`;
 }
 

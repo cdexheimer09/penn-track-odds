@@ -334,7 +334,7 @@ function cardHTML(r) {
   const tiles = isOpen
     ? `<div class="grid21">${Array.from({ length: 21 }, (_, i) => String(i + 1)).map(t =>
         tileHTML(r.train_id, t, probOf[t] ?? null, crowd[t] || 0, r.my_pick === t)).join("")}</div>
-       ${learning ? `<span class="crowdline">The app is still learning this train, so no odds yet. Go with your gut.</span>`
+       ${learning ? `<span class="crowdline">No odds for this train right now. Go with your gut.</span>`
                   : `<button type="button" class="clear" data-less="${esc(r.train_id)}">Show fewer tracks</button>`}`
     : `<div class="tiles">${quick.map(t => tileHTML(r.train_id, t, probOf[t] ?? null, crowd[t] || 0, r.my_pick === t)).join("")}
         <button type="button" class="tile more" data-more="${esc(r.train_id)}"><span class="tn">Other…</span></button></div>`;
