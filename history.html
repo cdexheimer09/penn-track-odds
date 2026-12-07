@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Departure History · Penn Track Odds</title>
+<meta name="claude:search" content="A history of NJ Transit departures from New York Penn Station showing each announced track next to the app's final prediction. A day picker and line filter narrow the list, and a small scoreboard shows how often the top pick was right.">
+<meta name="description" content="Announced NJ Transit tracks at NY Penn next to the app's final prediction.">
+<meta name="theme-color" content="#0e151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Track Odds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: a single column departure list; each train expands in place to show its track odds. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #142231;
+  --muted: #5d6b79;
+  --rule: #d9dfe5;
+  --accent: #1f5fa8;
+  --posted: #1d7a46;
+  --posted-bg: #e3f3e9;
+  --blocked: #b5442c;
+  --bar: #1f5fa8;
+  --bar-bg: #e6ecf2;
+  --warn-bg: #fff4dc;
+  --warn-ink: #7a5300;
+  --tile-bg: #1b2530;
+  --tile-fg: #f2f4f6;
+  --tile-posted: #7be0a4;
+  --tile-hinge: #0b1016;
+  --f-display: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+.sub .quiet { color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs a { font: 600 0.85rem var(--f-body); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+
+.lookup { display: flex; gap: 8px; }
+.lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.lookup button, .btn { font: 600 0.95rem var(--f-body); padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--surface); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.notice[hidden] { display: none; }
+.lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lines::-webkit-scrollbar { display: none; }
+.line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.line-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.line-chip .swatch { width: 9px; height: 9px; border-radius: 50%; }
+.demo { border: 1px dashed var(--muted); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; }
+
+.cols { display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; padding: 0 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+ol.board { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.board > li + li { border-top: 1px solid var(--rule); }
+.row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; align-items: center; padding: 12px; cursor: pointer; }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.time { font: 700 1.05rem var(--f-data); font-variant-numeric: tabular-nums; }
+.late { display: block; font: 500 0.72rem var(--f-data); color: var(--blocked); }
+.who { min-width: 0; display: grid; gap: 2px; }
+.dest { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+.chip { display: inline-block; font: 700 0.68rem var(--f-data); letter-spacing: 0.04em; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.trk { text-align: right; display: grid; justify-items: end; gap: 1px; }
+.trk .n { font: 700 1.5rem/1 var(--f-data); }
+.trk .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.trk.posted .n { color: var(--posted); }
+.trk.posted .lbl { color: var(--posted); }
+.trk .alt { font: 500 0.72rem var(--f-data); color: var(--muted); }
+
+.detail { padding: 4px 12px 14px; display: grid; gap: 10px; }
+.detail[hidden] { display: none; }
+.why { font-size: 0.85rem; color: var(--muted); }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 2.2rem 1fr 3rem; gap: 8px; align-items: center; font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.bar .t { font-weight: 700; }
+.bar .track-bg { height: 14px; background: var(--bar-bg); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--bar); border-radius: 3px; min-width: 2px; }
+.bar .pct { text-align: right; font-size: 0.85rem; }
+.bar .note { grid-column: 2 / 4; font: 0.75rem var(--f-body); color: var(--muted); margin-top: -3px; }
+.bar .note.block { color: var(--blocked); }
+.empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+
+footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .fill { transition: width .4s ease; } }
+
+/* Split-flap tiles: each character sits on its own tile with a hinge line across the middle. */
+.flaps { display: inline-flex; gap: 2px; align-items: center; }
+.flap { position: relative; display: inline-block; min-width: 0.78em; padding: 0.12em 0.06em 0.06em; text-align: center;
+  background: var(--tile-bg); color: var(--tile-fg); border-radius: 3px; font-family: var(--f-data); font-weight: 700;
+  line-height: 1.05; overflow: hidden; }
+.flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--tile-hinge); }
+.flap.sep { background: none; color: var(--ink); min-width: 0.32em; padding-inline: 0; }
+.flap.sep::after { display: none; }
+.trk.posted .flap { color: var(--tile-posted); }
+/* One flip: the top half folds down over the hinge as the next character drops in. */
+.flap.flip::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 50%; background: var(--tile-bg);
+  transform-origin: bottom; animation: flapfold 70ms linear forwards; filter: brightness(1.35); }
+@keyframes flapfold { from { transform: rotateX(0deg); } to { transform: rotateX(90deg); } }
+.time .flaps { font-size: 1.3rem; }
+.ampm { display: block; font: 600 0.66rem var(--f-data); color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
+.trk .n { font-size: 1.9rem; }
+</style>
+</head>
+<body>
+<style>
+/* History: a scoreboard summary, then a departures ledger — announced track vs. the app's final call. */
+.days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.days::-webkit-scrollbar { display: none; }
+.day { flex: none; font: 600 0.82rem var(--f-body); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--rule);
+  background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.day[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.day small { font-weight: 500; opacity: .7; margin-left: 4px; }
+
+.score { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--rule);
+  border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.score > div { background: var(--surface); padding: 12px; display: grid; gap: 2px; }
+.score b { font: 700 1.6rem/1.1 var(--f-data); font-variant-numeric: tabular-nums; }
+.score span { font-size: 0.75rem; color: var(--muted); }
+.score-note { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+.hist-head, .hrow { display: grid; grid-template-columns: 4.9rem minmax(0, 1fr) 3rem 5.4rem; gap: 8px; align-items: center; }
+.hist-head { padding: 0 12px 4px; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.hist-head span:nth-child(n+3) { text-align: center; }
+ol.ledger { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.ledger > li + li { border-top: 1px solid var(--rule); }
+.hrow { padding: 10px 12px; }
+.hrow .t { font: 700 0.92rem var(--f-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hrow .t small { display: block; font: 500 0.68rem var(--f-data); color: var(--muted); }
+.hrow .t .late { color: var(--blocked); }
+.hrow .dest { font-size: 0.9rem; }
+.hrow .meta { font-size: 0.75rem; }
+.ann { justify-self: center; display: grid; justify-items: center; gap: 2px; }
+.ann .tk { font: 700 1.05rem/1 var(--f-data); color: var(--tile-posted); background: var(--tile-bg); border-radius: 4px; padding: 4px 6px 3px; min-width: 1.7em; text-align: center; }
+.ann small { font-size: 0.62rem; color: var(--muted); white-space: nowrap; }
+.call { text-align: center; display: grid; gap: 1px; justify-items: center; }
+.call .v { font: 700 0.98rem var(--f-data); white-space: nowrap; }
+.call .p { font: 500 0.7rem var(--f-data); color: var(--muted); white-space: nowrap; }
+.call.hit .v { color: var(--posted); }
+.call.near .v { color: var(--accent); }
+.call.miss .v { color: var(--muted); }
+.call.miss .v s { text-decoration-thickness: 1px; }
+.call.none .v { color: var(--muted); font-weight: 500; }
+.badge { display: inline-block; font: 600 0.6rem var(--f-body); letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 380px) { .hist-head, .hrow { grid-template-columns: 4.5rem minmax(0, 1fr) 2.7rem 4.9rem; gap: 6px; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Board</a>
+      <a href="picks.html">Picks</a>
+      <a href="history.html" aria-current="page">History</a>
+    </nav>
+    <h1>Departure History</h1>
+    <div class="sub" id="status"><span>Loading…</span></div>
+  </header>
+
+  <div class="days" id="days" role="group" aria-label="Pick a day"></div>
+  <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
+  <div class="notice" id="notice" hidden></div>
+
+  <section aria-label="How the app did" class="score" id="score">
+    <div><b>–</b><span>top pick right</span></div>
+    <div><b>–</b><span>right track in top two</span></div>
+    <div><b>–</b><span>trains announced</span></div>
+  </section>
+  <p class="score-note" id="scoreNote"></p>
+
+  <div class="hist-head" aria-hidden="true"><span>Departs</span><span>Train</span><span>Track</span><span>App's call</span></div>
+  <ol class="ledger" id="ledger"><li class="empty">Loading departures…</li></ol>
+
+  <footer>
+    <span>"App's call" is the last prediction shown before NJ Transit announced the track. Green is a correct top pick; blue means the right track was the app's second choice.</span>
+    <span>Departure data is obtained from NJ Transit and stored on this app's own server. It may not be complete or real time.</span>
+  </footer>
+</div>
+<script>
+// Departure History: announced tracks vs. the app's final prediction. Reads the read-only history feed.
+const FEED = "https://dolgqiphvvniypkqcsxv.supabase.co/rest/v1/rpc";
+const KEY = "sb_publishable_-u5D9xwtU2UhgWHfN4qDhA_mm74GmhV"; // publishable key: safe to ship in a web page
+const LINE_COLORS = { NC:"#03A3DF", NE:"#DD3439", PR:"#DD3439", RV:"#F2A537", ME:"#08A652", GS:"#6f9e77", MC:"#E66859", AC:"#075AAA", BC:"#c9a400", ML:"#c9a400", PV:"#94219A", AM:"#5b6670" };
+const LINE_ABBR = { NC:"NJCL", NE:"NEC", PR:"PRIN", RV:"RARV", ME:"M&E", GS:"GLAD", MC:"MOBO", AC:"ACRL", BC:"BERG", ML:"MAIN", PV:"PASC" };
+const LINE_LABEL = { NC:"NJ Coast", NE:"Northeast Corridor", PR:"Princeton", RV:"Raritan Valley", ME:"Morris & Essex", GS:"Gladstone",
+  MC:"Montclair-Boonton", AC:"Atlantic City", BC:"Bergen County", ML:"Main Line", PV:"Pascack Valley" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const decodeCodes = (s) => String(s ?? "").replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(+n));
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const pct = (p) => { const v = Math.round(Number(p) * 100); return v < 1 ? "<1%" : v + "%"; };
+const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+function dayLabel(iso) {
+  const t = todayET();
+  if (iso === t) return "Today";
+  const d = new Date(iso + "T12:00:00Z"), y = new Date(t + "T12:00:00Z");
+  if ((y - d) / 864e5 === 1) return "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+async function rpc(name, args = {}) {
+  const r = await fetch(`${FEED}/${name}`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args), cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`Feed answered ${r.status}`);
+  return r.json();
+}
+function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+let data = null, day = null;
+let lineFilter = "";
+try { lineFilter = localStorage.getItem("penn.line") || ""; } catch (_) {}
+function setLine(code) {
+  lineFilter = code;
+  try { code ? localStorage.setItem("penn.line", code) : localStorage.removeItem("penn.line"); } catch (_) {}
+  render();
+}
+
+function renderDays() {
+  const dates = (data?.dates || []).map(d => d.service_date);
+  const t = todayET();
+  if (!dates.includes(t)) dates.unshift(t);
+  const count = Object.fromEntries((data?.dates || []).map(d => [d.service_date, d.n]));
+  $("days").innerHTML = dates.map(d => `<button type="button" class="day" data-day="${esc(d)}" aria-pressed="${d === (day || t)}">${esc(dayLabel(d))}${count[d] ? `<small>${count[d]}</small>` : ""}</button>`).join("");
+}
+function renderLines(rows) {
+  const codes = [...new Set(rows.map(r => r.line_code).filter(Boolean))];
+  if (lineFilter && !codes.includes(lineFilter)) codes.unshift(lineFilter);
+  const chip = (code, label) => `<button type="button" class="line-chip" data-line="${esc(code)}" aria-pressed="${lineFilter === code}">${
+    code ? `<span class="swatch" style="background:${LINE_COLORS[code] || "#5b6670"}"></span>` : ""}${esc(label)}</button>`;
+  $("lines").innerHTML = chip("", "All lines") + codes.map(c => chip(c, LINE_LABEL[c] || c)).join("");
+}
+
+function callCell(r) {
+  if (!r.top_track) return `<span class="call none"><span class="v">–</span><span class="p">no call</span></span>`;
+  const hit = r.top_track === r.announced_track;
+  const near = !hit && r.second_track === r.announced_track;
+  const cls = hit ? "hit" : near ? "near" : "miss";
+  const main = hit ? `✓ ${esc(r.top_track)}` : near ? `${esc(r.top_track)} / ✓${esc(r.second_track)}` : `<s>${esc(r.top_track)}</s>`;
+  const sub = hit ? `${pct(r.top_prob)} odds`
+    : r.announced_prob != null ? `gave ${esc(r.announced_track)} ${pct(r.announced_prob)}` : `${pct(r.top_prob)} odds`;
+  const label = hit ? `App picked track ${r.top_track}, correct` : near ? `App's second choice ${r.second_track} was correct`
+    : `App picked track ${r.top_track}, wrong`;
+  return `<span class="call ${cls}" aria-label="${esc(label)}"><span class="v">${main}</span><span class="p">${sub}</span></span>`;
+}
+function rowHTML(r, cur) {
+  const code = r.line_code || "";
+  const chip = `<span class="chip" style="background:${LINE_COLORS[code] || "#5b6670"}">${esc(LINE_ABBR[code] || (r.line_name || "").slice(0, 5).toUpperCase())}</span>`;
+  const late = r.delay_min > 1 ? `<small class="late">+${r.delay_min} min</small>` : "";
+  const posted = r.posted_min_before_dep != null && r.posted_min_before_dep >= 0 ? `<small>${r.posted_min_before_dep} min ahead</small>` : "";
+  const moved = r.moved_to ? ` · moved to ${esc(r.moved_to)}` : "";
+  const old = r.top_track && r.params_version != null && r.params_version !== cur ? ` <span class="badge" title="Predicted by an earlier version of the model">older model</span>` : "";
+  return `<li class="hrow">
+    <span class="t">${esc(fmtTime(r.sched_dep))}${late}</span>
+    <span class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span>
+      <span class="meta">${chip}<span>#${esc(r.train_id)}${moved}</span>${old}</span></span>
+    <span class="ann"><span class="tk">${esc(r.announced_track)}</span>${posted}</span>
+    ${callCell(r)}
+  </li>`;
+}
+
+function render() {
+  if (!data) return;
+  renderDays();
+  const rows = data.rows || [];
+  renderLines(rows);
+  const vis = lineFilter ? rows.filter(r => r.line_code === lineFilter) : rows;
+  const pred = vis.filter(r => r.top_track);
+  const top = pred.filter(r => r.top_track === r.announced_track).length;
+  const two = pred.filter(r => r.announced_track === r.top_track || r.announced_track === r.second_track).length;
+  const cells = $("score").children;
+  cells[0].querySelector("b").textContent = pred.length ? Math.round(top / pred.length * 100) + "%" : "–";
+  cells[0].querySelector("span").textContent = pred.length ? `top pick right (${top} of ${pred.length})` : "top pick right";
+  cells[1].querySelector("b").textContent = pred.length ? Math.round(two / pred.length * 100) + "%" : "–";
+  cells[2].querySelector("b").textContent = String(vis.length);
+  const older = pred.filter(r => r.params_version !== data.current_version).length;
+  $("scoreNote").textContent = older && older < pred.length
+    ? `${older} of these predictions came from an earlier version of the model (marked "older model").`
+    : older ? "These predictions came from an earlier version of the model." : "";
+  $("ledger").innerHTML = vis.length ? vis.map(r => rowHTML(r, data.current_version)).join("")
+    : `<li class="empty">${rows.length ? `No ${esc(LINE_LABEL[lineFilter] || lineFilter)} trains announced ${day && day !== todayET() ? "that day" : "yet today"}.` : `No tracks announced ${day && day !== todayET() ? "that day" : "yet today"}.`}</li>`;
+  const viewing = data.date === todayET() ? "today" : dayLabel(data.date);
+  $("status").innerHTML = `<span>Every NJ Transit track announced ${esc(viewing === "today" ? "today" : "on " + viewing)}, newest first</span>`;
+}
+
+$("days").addEventListener("click", (e) => {
+  const b = e.target.closest(".day"); if (!b) return;
+  day = b.dataset.day === todayET() ? null : b.dataset.day;
+  load();
+});
+$("lines").addEventListener("click", (e) => {
+  const b = e.target.closest(".line-chip"); if (!b) return;
+  setLine(b.dataset.line === lineFilter ? "" : b.dataset.line);
+});
+
+let failures = 0;
+async function load() {
+  try {
+    data = await rpc("penn_history", { p_date: day });
+    failures = 0; showNotice(""); render();
+  } catch (_) {
+    failures++;
+    if (!data) $("ledger").innerHTML = `<li class="empty">Couldn't load history. Check your connection; it retries every minute.</li>`;
+    if (failures > 1) showNotice("Couldn't reach the departure feed. Retrying every minute.");
+  }
+}
+load();
+setInterval(() => { if (!document.hidden && !day) load(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !day) load(); });
+</script>
+</body>
+</html>
