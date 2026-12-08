@@ -176,6 +176,14 @@ ol.ledger > li + li { border-top: 1px solid var(--rule); }
 .call.miss .v { color: var(--muted); }
 .call.miss .v s { text-decoration-thickness: 1px; }
 .call.none .v { color: var(--muted); font-weight: 500; }
+.badge.warn { color: var(--warn-ink); border-color: var(--warn-ink); }
+.habits { display: grid; gap: 6px; }
+.habits h2 { font: 800 0.78rem var(--f-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 10px 0 0; }
+ol.habit-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.habit { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.habit .tk { font: 700 1.05rem/1 var(--f-data); color: var(--tile-posted); background: var(--tile-bg); border-radius: 4px; padding: 4px 6px 3px; grid-row: span 2; }
+.habit .nm { font: 700 0.85rem var(--f-data); }
+.habit .sub2 { font-size: 0.72rem; color: var(--muted); }
 .badge { display: inline-block; font: 600 0.6rem var(--f-body); letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; }
 @media (max-width: 380px) { .hist-head, .hrow { grid-template-columns: 4.5rem minmax(0, 1fr) 2.7rem 4.9rem; gap: 6px; } }
 </style>
@@ -204,6 +212,12 @@ ol.ledger > li + li { border-top: 1px solid var(--rule); }
 
   <div class="hist-head" aria-hidden="true"><span>Departs</span><span>Train</span><span>Track</span><span>App's call</span></div>
   <ol class="ledger" id="ledger"><li class="empty">Loading departures…</li></ol>
+
+  <section class="habits" aria-labelledby="habit-h">
+    <h2 id="habit-h">Creatures of habit</h2>
+    <p class="score-note" id="habitNote">Trains that board on the same track most days.</p>
+    <ol class="habit-list" id="habits"></ol>
+  </section>
 
   <footer>
     <span>"App's call" is the last prediction shown before NJ Transit announced the track. Green is a correct top pick; blue means the right track was the app's second choice.</span>
@@ -285,15 +299,32 @@ function rowHTML(r, cur) {
   const late = r.delay_min > 1 ? `<small class="late">+${r.delay_min} min</small>` : "";
   const posted = r.posted_min_before_dep != null && r.posted_min_before_dep >= 0 ? `<small>${r.posted_min_before_dep} min ahead</small>` : "";
   const moved = r.moved_to ? ` · moved to ${esc(r.moved_to)}` : "";
+  const dis = r.top_track && r.disruption && r.disruption !== 'normal' ? ` <span class="badge warn" title="Predicted while the station had ${r.disruption === 'major' ? 'a major disruption' : 'delays'}">during ${r.disruption === 'major' ? 'disruption' : 'delays'}</span>` : "";
   const old = r.top_track && r.params_version != null && r.params_version !== cur ? ` <span class="badge" title="Predicted by an earlier version of the model">older model</span>` : "";
   return `<li class="hrow">
     <span class="t">${esc(fmtTime(r.sched_dep))}${late}</span>
     <span class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span>
-      <span class="meta">${chip}<span>#${esc(r.train_id)}${moved}</span>${old}</span></span>
+      <span class="meta">${chip}<span>#${esc(r.train_id)}${moved}</span>${old}${dis}</span></span>
     <span class="ann"><span class="tk">${esc(r.announced_track)}</span>${posted}</span>
     ${callCell(r)}
   </li>`;
 }
+
+function renderHabits() {
+  const c = data.consistency || {};
+  const list = (c.trains || []).filter(t => !lineFilter || t.line_code === lineFilter);
+  const days = data.daytype === "weekend" ? "weekend days" : "weekdays";
+  $("habitNote").textContent = c.with_history
+    ? `${c.consistent || 0} of ${c.with_history} trains with enough history board on the same track at least 70% of ${days}. These are the ones to trust.`
+    : "Trains that board on the same track most days show up here once there's enough history.";
+  $("habits").innerHTML = list.slice(0, 24).map(t => {
+    const code = t.line_code || "";
+    return `<li class="habit"><span class="nm">#${esc(t.train_id)} <span class="chip" style="background:${LINE_COLORS[code] || "#5b6670"}">${esc(LINE_ABBR[code] || code)}</span></span>
+      <span class="tk" aria-label="usually track ${esc(t.usual_track)}">${esc(t.usual_track)}</span>
+      <span class="sub2">${esc(t.time ? hhmm(t.time) : "")} · ${t.top_n} of ${t.trips} ${days}</span></li>`;
+  }).join("") || (c.with_history ? `<li class="empty">None ${lineFilter ? "on this line " : ""}yet.</li>` : "");
+}
+const hhmm = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
 function render() {
   if (!data) return;
@@ -313,6 +344,7 @@ function render() {
   $("scoreNote").textContent = older && older < pred.length
     ? `${older} of these predictions came from an earlier version of the model (marked "older model").`
     : older ? "These predictions came from an earlier version of the model." : "";
+  renderHabits();
   $("ledger").innerHTML = vis.length ? vis.map(r => rowHTML(r, data.current_version)).join("")
     : `<li class="empty">${rows.length ? `No ${esc(LINE_LABEL[lineFilter] || lineFilter)} trains announced ${day && day !== todayET() ? "that day" : "yet today"}.` : `No tracks announced ${day && day !== todayET() ? "that day" : "yet today"}.`}</li>`;
   const viewing = data.date === todayET() ? "today" : dayLabel(data.date);

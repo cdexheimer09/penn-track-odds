@@ -76,6 +76,11 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-
 
 .notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
 .notice[hidden] { display: none; }
+.disrupt { border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; display: grid; gap: 4px; background: var(--warn-bg); color: var(--warn-ink); border-left: 4px solid var(--warn-ink); }
+.disrupt.major { border-left-color: var(--blocked); }
+.disrupt .alert-text { font-size: 0.8rem; opacity: .85; }
+.usual { font: 600 0.7rem var(--f-body); color: var(--posted); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.usual-line b { color: var(--ink); }
 .lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .lines::-webkit-scrollbar { display: none; }
 .line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
@@ -157,6 +162,7 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
 
   <div class="notice" id="notice" hidden></div>
+  <div class="disrupt" id="disrupt" role="status" hidden></div>
   <div class="demo" id="demo" hidden></div>
 
   <div class="cols" aria-hidden="true"><span>Departs</span><span>Train</span><span>Track</span></div>
@@ -274,13 +280,23 @@ function renderBoard() {
     return `<li>
       <button class="row" data-train="${esc(r.train_id)}" aria-expanded="${isOpen}">
         <div class="time">${flapHTML(hm, r.train_id + ":time")}<span class="ampm">${esc(ap || "")}</span>${late}</div>
-        <div class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span><span class="meta">${chip}<span>#${esc(r.train_id)}</span>${r.status ? `<span>${esc(r.status)}</span>` : ""}</span></div>
+        <div class="who"><span class="dest">${esc(decodeCodes(r.destination))}</span><span class="meta">${chip}<span>#${esc(r.train_id)}</span>${r.consistency === "consistent" && !r.track ? `<span class="usual" title="Boarded on track ${esc(r.usual_track)} ${r.usual_n} of its last ${r.trips} trips">usually ${esc(r.usual_track)}</span>` : ""}${r.status ? `<span>${esc(r.status)}</span>` : ""}</span></div>
         ${trackCell(r)}
       </button>
       <div class="detail" id="d-${esc(r.train_id)}" ${isOpen ? "" : "hidden"}>${detailCache[r.train_id] || ""}</div>
     </li>`;
   }).join("");
   animateFlaps(b);
+}
+
+// How consistent this train number has been on its usual track (same day type, last 60 days).
+function usualLine(train) {
+  const r = rows.find(x => x.train_id === train);
+  if (!r || !r.usual_track || !r.trips || r.trips < 3) return "";
+  const days = r.daytype === "weekend" ? "weekend days" : "weekdays";
+  const verdict = r.consistency === "consistent" ? "A creature of habit."
+    : r.consistency === "varies" ? "Its track changes a lot day to day." : "";
+  return `<p class="why usual-line">Usually boards on <b>track ${esc(r.usual_track)}</b>: ${r.usual_n} of its last ${r.trips} ${days}. ${verdict}</p>`;
 }
 
 function detailHtml(train, preds) {
@@ -291,7 +307,7 @@ function detailHtml(train, preds) {
                         : `Based on how often each track is used for this line at this time of day, adjusted for tracks in use right now. Train ${esc(train)} hasn't been seen boarding before.`;
   const shown = preds.filter(p => Number(p.probability) >= 0.01 || p.occupied_by).slice(0, 8);
   const max = Math.max(...shown.map(p => Number(p.probability)), 0.0001);
-  return `<p class="why">${why}</p><div class="bars">${shown.map(p => `
+  return `<p class="why">${why}</p>${usualLine(train)}<div class="bars">${shown.map(p => `
     <div class="bar"><span class="t">${esc(p.track)}</span>
       <span class="track-bg"><span class="fill" style="display:block;width:${(Number(p.probability) / max * 100).toFixed(1)}%"></span></span>
       <span class="pct">${pct(p.probability)}</span>
@@ -336,6 +352,19 @@ function accuracyText(a) {
   return `<span>Top pick right <b>${Math.round(a.top1 * 100)}%</b> of the time · top two <b>${Math.round(a.top2 * 100)}%</b> <span class="quiet">(last ${a.days} days, ${a.n} trains)</span></span>`;
 }
 
+// Banner when the station is disrupted: tracks are less likely to follow the usual pattern.
+function renderDisruption(d, alerts) {
+  const el = $("disrupt");
+  if (!d || d.level === "normal") { el.hidden = true; return; }
+  const lines = Object.keys(d.lines || {}).map(c => LINE_ABBR[c] || c).join(", ");
+  const head = d.level === "major" ? "Major disruption" : "Delays right now";
+  const latest = alerts.find(a => a.description);
+  el.className = "disrupt " + d.level;
+  el.innerHTML = `<b>${head}${lines ? ` (${esc(lines)})` : ""}.</b> Tracks may not follow the usual pattern, so treat the odds loosely.`
+    + (latest ? `<span class="alert-text">NJ Transit, ${esc(fmtTime(latest.published_at))}: ${esc(decodeCodes(latest.description))}</span>` : "");
+  el.hidden = false;
+}
+
 function applyBoard(data) {
   rows = (data.rows || []);
   const polled = data.last_ok ? fmtTime(data.last_ok) : null;
@@ -347,6 +376,7 @@ function applyBoard(data) {
   else if (stale) showNotice("The board hasn't updated in over 5 minutes. NJ Transit's feed may be down.");
   else showNotice("");
   $("health").textContent = data.trains_seen ? `${data.trains_seen} train departures recorded so far.` : "";
+  renderDisruption(data.disruption, data.alerts || []);
   renderBoard();
   if (open && rows.some(r => r.train_id === open)) { delete detailCache[open]; loadDetail(open); }
 }
