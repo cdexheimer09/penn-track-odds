@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Station · Penn Track Odds</title>
+<meta name="claude:search" content="A station page for NJ Transit rail: search for any station to see every train leaving it that day, with travel time and stops to the last stop, an on-time record from recent days, and live delay. Tap a train to follow it stop by stop.">
+<meta name="description" content="Every NJ Transit train leaving your station today, with on-time records and live delays.">
+<meta name="theme-color" content="#0e151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Track Odds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="theme.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: a single column departure list; each train expands in place to show its track odds. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #142231;
+  --muted: #5d6b79;
+  --rule: #d9dfe5;
+  --accent: #1f5fa8;
+  --posted: #1d7a46;
+  --posted-bg: #e3f3e9;
+  --blocked: #b5442c;
+  --bar: #1f5fa8;
+  --bar-bg: #e6ecf2;
+  --warn-bg: #fff4dc;
+  --warn-ink: #7a5300;
+  --tile-bg: #1b2530;
+  --tile-fg: #f2f4f6;
+  --tile-posted: #7be0a4;
+  --tile-hinge: #0b1016;
+  --f-display: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+.sub .quiet { color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs a { font: 600 0.85rem var(--f-body); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+
+.lookup { display: flex; gap: 8px; }
+.lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.lookup button, .btn { font: 600 0.95rem var(--f-body); padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--surface); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.notice[hidden] { display: none; }
+.disrupt { border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; display: grid; gap: 4px; background: var(--warn-bg); color: var(--warn-ink); border-left: 4px solid var(--warn-ink); }
+.disrupt.major { border-left-color: var(--blocked); }
+.disrupt .alert-text { font-size: 0.8rem; opacity: .85; }
+.usual { font: 600 0.7rem var(--f-body); color: var(--posted); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.usual-line b { color: var(--ink); }
+.lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lines::-webkit-scrollbar { display: none; }
+.line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.line-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.line-chip .swatch { width: 9px; height: 9px; border-radius: 50%; }
+.demo { border: 1px dashed var(--muted); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; }
+
+.cols { display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; padding: 0 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+ol.board { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.board > li + li { border-top: 1px solid var(--rule); }
+/* Station page: pick a station, see the day's trains leaving it, tap one to follow it stop by stop. */
+.pick { display: grid; gap: 8px; }
+.pick > * { min-width: 0; }
+.pick-row { display: flex; gap: 8px; min-width: 0; }
+.pick input { width: 100%; }
+.pick select { max-width: 42%; }
+.pick input, .pick select { font: 600 1rem var(--f-body); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
+.pick input { flex: 1; }
+.pick select { flex: none; }
+.tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+.tools label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.wrap > * { min-width: 0; }
+.st-row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 4.2rem 1fr; gap: 12px; align-items: start; padding: 12px; cursor: pointer; }
+.st-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.st-row .when { font: 700 1.15rem var(--f-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-row .when .ap { font-size: 0.66rem; color: var(--muted); margin-left: 2px; }
+.st-row .when small { display: block; font: 500 0.72rem var(--f-data); color: var(--muted); }
+.st-row .dest { font-weight: 600; overflow-wrap: anywhere; }
+.st-row .facts { font: 0.8rem var(--f-body); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.st-row .badges { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+.st-row.gone { opacity: 0.55; }
+.ontime { font: 700 0.7rem var(--f-data); padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.ontime.good { color: var(--posted); } .ontime.ok { color: var(--warn-ink); } .ontime.bad { color: var(--blocked); }
+.ontime.new { color: var(--muted); font-weight: 500; }
+.live { font: 600 0.72rem var(--f-data); color: var(--accent); display: inline-flex; align-items: center; gap: 5px; }
+.live.late { color: var(--blocked); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+@media (prefers-reduced-motion: no-preference) { .live .dot, .stop.next .mark { animation: pulse 1.6s ease-in-out infinite; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.chip { display: inline-block; font: 700 0.68rem var(--f-data); letter-spacing: 0.04em; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.trip { padding: 2px 12px 14px; display: grid; gap: 10px; }
+.trip[hidden] { display: none; }
+.trip-head { font-size: 0.85rem; color: var(--muted); }
+.trip-head b { color: var(--ink); }
+ol.stops { list-style: none; margin: 0; padding: 0; display: grid; }
+.stop { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; min-height: 30px; position: relative; font-size: 0.88rem; }
+.stop::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--rule); }
+.stop:first-child::before { top: 50%; } .stop:last-child::before { bottom: 50%; }
+.stop .mark { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); background: var(--surface); justify-self: center; position: relative; z-index: 1; }
+.stop.departed { color: var(--muted); }
+.stop.departed .mark { background: var(--muted); }
+.stop.next .mark { border-color: var(--accent); background: var(--accent); }
+.stop.next .name { font-weight: 700; color: var(--accent); }
+.stop.mine .name::after { content: "your station"; margin-left: 6px; font: 600 0.66rem var(--f-body); color: var(--posted); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.stop .t { font: 0.82rem var(--f-data); font-variant-numeric: tabular-nums; text-align: right; }
+.stop .t s { color: var(--muted); margin-right: 4px; }
+.stop .t .est { color: var(--blocked); font-weight: 700; }
+.empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+.more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; text-align: center; padding: 10px; font: 600 0.82rem var(--f-body); color: var(--accent); }
+footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Board</a>
+      <a href="station.html" aria-current="page">Station</a>
+      <a href="history.html">History</a>
+    </nav>
+    <div class="theme-pick" id="themePick" role="group" aria-label="Theme"></div>
+    </div>
+    <h1 id="title">Your Station</h1>
+    <div class="sub" id="status"><span>Pick a station to see every train leaving it.</span></div>
+  </header>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <div class="pick-row">
+      <input id="stationInput" list="stationList" placeholder="Search stations (e.g. Summit)" aria-label="Station">
+      <select id="daySel" aria-label="Day"></select>
+    </div>
+    <datalist id="stationList"></datalist>
+  </form>
+  <p class="notice" id="notice" hidden></p>
+
+  <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
+  <div class="tools" id="tools" hidden>
+    <span id="count"></span>
+    <label><input type="checkbox" id="showGone"> Show trains that already left</label>
+  </div>
+  <ol class="board" id="list"><li class="empty">Pick a station above.</li></ol>
+
+  <footer>
+    <span>Times are from NJ Transit's published timetable; live delays update about every two minutes. "On time" means under 6 minutes late, counted over recent days of the same kind (weekday or weekend).</span>
+    <span>Check the station boards before you board. This app is not affiliated with or licensed by NJ Transit.</span>
+  </footer>
+</div>
+
+<script>
+const FEED = "https://dolgqiphvvniypkqcsxv.supabase.co/rest/v1/rpc";
+const KEY = "sb_publishable_-u5D9xwtU2UhgWHfN4qDhA_mm74GmhV"; // publishable key: safe to ship in a web page
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const nyDate = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+
+async function rpc(name, args = {}) {
+  const r = await fetch(`${FEED}/${name}`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args), cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`Feed answered ${r.status}`);
+  return r.json();
+}
+function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+let stations = [], station = null, day = null, data = null, lineFilter = "", open = null, tripCache = {};
+
+// Day picker: today plus the next 6 days.
+(function fillDays() {
+  const sel = $("daySel"); const now = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getTime() + i * 86400000), iso = nyDate(d);
+    const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    sel.insertAdjacentHTML("beforeend", `<option value="${iso}">${label}</option>`);
+  }
+  day = sel.value;
+})();
+const isToday = () => day === nyDate(new Date());
+
+function findStation(text) {
+  const t = text.trim().toLowerCase(); if (!t) return null;
+  return stations.find(s => s.name.toLowerCase() === t) || (stations.filter(s => s.name.toLowerCase().startsWith(t)).length === 1 ? stations.find(s => s.name.toLowerCase().startsWith(t)) : null);
+}
+function chooseStation(s) {
+  station = s; open = null; tripCache = {}; lineFilter = "";
+  $("stationInput").value = s.name; store.set("penn.station", s.id);
+  $("title").textContent = s.name;
+  load();
+}
+$("stationInput").addEventListener("change", () => { const s = findStation($("stationInput").value); if (s) chooseStation(s); else showNotice("Pick a station from the list."); });
+$("pick").addEventListener("submit", (e) => { e.preventDefault(); const s = findStation($("stationInput").value); if (s) chooseStation(s); else showNotice("Pick a station from the list."); });
+$("daySel").addEventListener("change", () => { day = $("daySel").value; open = null; tripCache = {}; if (station) load(); });
+$("showGone").addEventListener("change", render);
+
+function onTimeBadge(o, label) {
+  if (!o) return `<span class="ontime new" title="Not enough history for this train yet">${label}: new</span>`;
+  const share = o.on_time / o.n, cls = share >= 0.8 ? "good" : share >= 0.5 ? "ok" : "bad";
+  return `<span class="ontime ${cls}" title="On time (under 6 min late) ${o.on_time} of the last ${o.n} ${label === "Arrives" ? "arrivals" : "trips"}">${label} on time ${Math.round(share * 100)}%</span>`;
+}
+function liveBadge(r) {
+  if (!r.live) return "";
+  if (r.live.passed_here) return `<span class="live"><span class="dot"></span>Left here · next ${esc(r.live.next_stop)}</span>`;
+  const late = r.live.min_late >= 1;
+  return `<span class="live ${late ? "late" : ""}"><span class="dot"></span>${late ? `${r.live.min_late} min late` : "On time"} · next ${esc(r.live.next_stop)}</span>`;
+}
+function durText(m) { return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
+
+function renderLines() {
+  const rows = data?.rows || [];
+  const codes = [...new Map(rows.map(r => [r.line_code, r])).values()];
+  $("lines").innerHTML = codes.length > 1
+    ? [`<button type="button" class="line-chip" data-line="" aria-pressed="${!lineFilter}">All lines</button>`]
+        .concat(codes.map(r => `<button type="button" class="line-chip" data-line="${esc(r.line_code)}" aria-pressed="${lineFilter === r.line_code}"><span class="swatch" style="background:${esc(r.color)}"></span>${esc(r.line)}</button>`)).join("")
+    : "";
+}
+$("lines").addEventListener("click", (e) => { const b = e.target.closest(".line-chip"); if (!b) return; lineFilter = b.dataset.line; render(); });
+
+function render() {
+  renderLines();
+  const list = $("list");
+  if (!data) return;
+  const now = Date.now(), showGone = $("showGone").checked;
+  let rows = data.rows.filter(r => !lineFilter || r.line_code === lineFilter);
+  const gone = (r) => isToday() && (r.live?.passed_here || (!r.live && new Date(r.dep).getTime() < now - 2 * 60000));
+  const hidden = showGone ? 0 : rows.filter(gone).length;
+  if (!showGone) rows = rows.filter(r => !gone(r));
+  $("tools").hidden = !data.rows.length;
+  $("count").textContent = `${rows.length} train${rows.length === 1 ? "" : "s"}${hidden ? ` (${hidden} already left)` : ""}`;
+  if (!rows.length) { list.innerHTML = `<li class="empty">${data.rows.length ? "No more trains today from here. Tick “Show trains that already left”, or pick tomorrow." : "No trains leave this station on that day."}</li>`; return; }
+  list.innerHTML = rows.map(r => {
+    const key = r.train, isOpen = open === key;
+    return `<li>
+      <button class="st-row ${gone(r) ? "gone" : ""}" data-train="${esc(key)}" aria-expanded="${isOpen}">
+        <div class="when">${(() => { const [hm, ap] = fmtTime(r.dep).split(" "); return `${esc(hm)}<span class="ap">${esc(ap || "")}</span>`; })()}<small>#${esc(r.train)}</small></div>
+        <div><div class="dest">to ${esc(r.destination)}</div>
+          <div class="facts"><span class="chip" style="background:${esc(r.color)}">${esc(r.line_code)}</span>
+            <span>${durText(r.minutes_to_dest)} · ${r.stops_to_dest} stop${r.stops_to_dest === 1 ? "" : "s"}</span>
+            ${r.originates_here ? "<span>starts here</span>" : `<span>from ${esc(r.origin)}</span>`}</div>
+          <div class="badges">${onTimeBadge(r.on_time, "Arrives")}${liveBadge(r)}</div></div>
+      </button>
+      <div class="trip" id="t-${esc(key)}" ${isOpen ? "" : "hidden"}>${tripCache[key] || ""}</div>
+    </li>`;
+  }).join("");
+}
+
+function tripHtml(t) {
+  if (!t || !t.ok) return `<p class="trip-head">This train isn't in the timetable for that day.</p>`;
+  const live = t.live;
+  const head = live
+    ? `<p class="trip-head"><b>${live.min_late >= 1 ? `${live.min_late} min late` : "On time"}</b> · next stop <b>${esc(live.next_stop)}</b> · updated ${esc(fmtTime(live.at))}</p>`
+    : `<p class="trip-head">${isToday() ? "Not moving right now (not started yet, finished, or not reporting). Scheduled times:" : "Scheduled times:"}</p>`;
+  const rows = t.stops.map(s => {
+    const mine = station && s.stop_id === station.id;
+    const late = s.est && new Date(s.est) - new Date(s.sched) >= 60000;
+    const time = late ? `<s>${esc(fmtTime(s.sched))}</s><span class="est">${esc(fmtTime(s.est))}</span>` : esc(fmtTime(s.sched));
+    return `<li class="stop ${s.status}${mine ? " mine" : ""}"><span class="mark"></span><span class="name">${esc(s.name)}</span><span class="t">${time}</span></li>`;
+  }).join("");
+  return `${head}<ol class="stops">${rows}</ol>`;
+}
+async function loadTrip(train) {
+  if (!/^[A-Za-z0-9]{1,8}$/.test(train)) return;
+  const el = $("t-" + train);
+  if (el && !tripCache[train]) el.innerHTML = `<p class="trip-head">Loading the train…</p>`;
+  try { tripCache[train] = tripHtml(await rpc("penn_train", { p_train: train, p_date: day })); }
+  catch (e) { tripCache[train] = `<p class="trip-head">Couldn't load this train right now.</p>`; }
+  const target = $("t-" + train); if (target) target.innerHTML = tripCache[train];
+}
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest(".st-row"); if (!b) return;
+  const t = b.dataset.train; open = open === t ? null : t; render(); if (open) loadTrip(open);
+});
+
+async function load() {
+  if (!station) return;
+  $("status").innerHTML = `<span>Loading ${esc(station.name)}…</span>`;
+  try {
+    const res = await rpc("penn_station", { p_stop: station.id, p_date: day });
+    if (!res.ok) { showNotice(res.reason === "bad_date" ? "Pick a day within the next week." : "Couldn't find that station."); return; }
+    data = res; showNotice("");
+    const moving = res.rows.filter(r => r.live && !r.live.passed_here).length;
+    $("status").innerHTML = `<span><b>${res.rows.length}</b> trains ${isToday() ? "today" : "that day"}</span>${isToday() ? `<span>${moving} on the move now</span>` : ""}`;
+    render();
+    if (open) { delete tripCache[open]; loadTrip(open); }
+  } catch (e) { showNotice("Couldn't reach the schedule feed. Retrying every minute."); }
+}
+
+(async function init() {
+  try {
+    stations = await rpc("penn_stations");
+    $("stationList").innerHTML = stations.map(s => `<option value="${esc(s.name)}"></option>`).join("");
+    const saved = stations.find(s => s.id === store.get("penn.station"));
+    if (saved) chooseStation(saved);
+  } catch (e) { showNotice("Couldn't load the station list. Check your connection and reload."); }
+})();
+setInterval(() => { if (!document.hidden && station && isToday()) load(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && station && isToday()) load(); });
+</script>
+</body>
+</html>
