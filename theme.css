@@ -6,6 +6,10 @@
 .theme-pick button { font: 600 0.72rem var(--f-body); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 9px; cursor: pointer; }
 .theme-pick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
+/* Footer on every page: one line pointing to About. */
+.site-foot { font-size: 0.78rem; color: var(--muted); text-align: center; }
+.site-foot a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
 /* ---- Old school: a printed paper timetable / ticket ---------------------------------------- */
 :root[data-theme="classic"] {
   --bg: #efe6cf; --surface: #faf4e3; --ink: #231a12; --muted: #6b5a45; --rule: #c9b68f;

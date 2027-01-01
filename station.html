@@ -142,6 +142,8 @@ ol.stops { list-style: none; margin: 0; padding: 0; display: grid; }
 .stop .t s { color: var(--muted); margin-right: 4px; }
 .stop .t .est { color: var(--blocked); font-weight: 700; }
 .empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+.njt-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; }
+.njt-links a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; text-align: center; padding: 10px; font: 600 0.82rem var(--f-body); color: var(--accent); }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -159,6 +161,7 @@ ol.stops { list-style: none; margin: 0; padding: 0; display: grid; }
     </div>
     <h1 id="title">Your Station</h1>
     <div class="sub" id="status"><span>Pick a station to see every train leaving it.</span></div>
+    <div class="njt-links" id="njtLinks" hidden><a id="dvLink" href="https://www.njtransit.com/dv-to" rel="noopener">Official board (DepartureVision) ↗</a><a id="appLink" href="https://www.njtransit.com/app" rel="noopener">Tickets in the NJ TRANSIT app ↗</a></div>
   </header>
 
   <form class="pick" id="pick" autocomplete="off">
@@ -178,8 +181,9 @@ ol.stops { list-style: none; margin: 0; padding: 0; display: grid; }
   </div>
   <ol class="board" id="list"><li class="empty">Pick a station above.</li></ol>
 
+  <footer class="site-foot">Unofficial · not affiliated with NJ Transit · <a href="about.html">See About for more info</a></footer>
 </div>
-
+<script src="njt.js"></script>
 <script>
 const FEED = "https://dolgqiphvvniypkqcsxv.supabase.co/rest/v1/rpc";
 const KEY = "sb_publishable_-u5D9xwtU2UhgWHfN4qDhA_mm74GmhV"; // publishable key: safe to ship in a web page
@@ -223,6 +227,7 @@ function chooseStation(s) {
   station = s; open = null; tripCache = {}; lineFilter = "";
   $("stationInput").value = s.name; store.set("penn.station", s.id);
   $("title").textContent = s.name;
+  $("dvLink").href = NJT.dvUrl(s.name); $("appLink").href = NJT.appUrl(); $("njtLinks").hidden = false;
   load();
 }
 $("stationInput").addEventListener("change", () => { const s = findStation($("stationInput").value); if (s) chooseStation(s); else showNotice("Pick a station from the list."); });

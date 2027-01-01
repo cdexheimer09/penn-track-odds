@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>About · Penn Track Odds</title>
+<meta name="claude:search" content="About Penn Track Odds: how the New York Penn track odds and the Station page work, what on time means, where the data comes from, and links to NJ TRANSIT's app and DepartureVision.">
+<meta name="description" content="How Penn Track Odds works and where its data comes from.">
+<meta name="theme-color" content="#0e151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Track Odds">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="theme.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: a single column departure list; each train expands in place to show its track odds. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #142231;
+  --muted: #5d6b79;
+  --rule: #d9dfe5;
+  --accent: #1f5fa8;
+  --posted: #1d7a46;
+  --posted-bg: #e3f3e9;
+  --blocked: #b5442c;
+  --bar: #1f5fa8;
+  --bar-bg: #e6ecf2;
+  --warn-bg: #fff4dc;
+  --warn-ink: #7a5300;
+  --tile-bg: #1b2530;
+  --tile-fg: #f2f4f6;
+  --tile-posted: #7be0a4;
+  --tile-hinge: #0b1016;
+  --f-display: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e5ebf1; --muted: #93a2b1; --rule: #273442;
+  --accent: #6ea8ec; --posted: #5ccf8c; --posted-bg: #143223; --blocked: #ef8a70;
+  --bar: #6ea8ec; --bar-bg: #233140; --warn-bg: #3a2e12; --warn-ink: #f2cf7c;
+  --tile-bg: #05080c; --tile-fg: #e9edf2; --tile-posted: #5ccf8c; --tile-hinge: #1c2632; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+.sub .quiet { color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs a { font: 600 0.85rem var(--f-body); color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+
+.lookup { display: flex; gap: 8px; }
+.lookup input { flex: 1; min-width: 0; font: 600 1rem var(--f-data); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.lookup button, .btn { font: 600 0.95rem var(--f-body); padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--surface); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+.notice[hidden] { display: none; }
+.disrupt { border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; display: grid; gap: 4px; background: var(--warn-bg); color: var(--warn-ink); border-left: 4px solid var(--warn-ink); }
+.disrupt.major { border-left-color: var(--blocked); }
+.disrupt .alert-text { font-size: 0.8rem; opacity: .85; }
+.usual { font: 600 0.7rem var(--f-body); color: var(--posted); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.usual-line b { color: var(--ink); }
+.lines { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.lines::-webkit-scrollbar { display: none; }
+.line-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 0.82rem var(--f-body); padding: 6px 11px;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.line-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.line-chip .swatch { width: 9px; height: 9px; border-radius: 50%; }
+.demo { border: 1px dashed var(--muted); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; }
+
+.cols { display: grid; grid-template-columns: 5.8rem 1fr 5.8rem; gap: 12px; padding: 0 12px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+ol.board { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+ol.board > li + li { border-top: 1px solid var(--rule); }
+/* About page: plain reading layout. */
+.prose { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; display: grid; gap: 18px; }
+.prose section { display: grid; gap: 6px; }
+.prose h2 { font: 700 1.05rem var(--f-display); margin: 0; }
+.prose p { margin: 0; font-size: 0.92rem; }
+.prose .muted { color: var(--muted); }
+.legend { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: baseline; margin-right: 4px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { font: 600 0.88rem var(--f-body); color: var(--surface); background: var(--accent); text-decoration: none; padding: 9px 13px; border-radius: 8px; }
+.links a.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
+:root[data-theme="classic"] .prose { border: 2px solid var(--ink); border-radius: 0; box-shadow: 4px 4px 0 rgba(35, 26, 18, 0.18); }
+:root[data-theme="classic"] .links a { border-radius: 2px; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.78rem; }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a href="./">Board</a>
+      <a href="station.html">Station</a>
+      <a href="history.html">History</a>
+    </nav>
+    <div class="theme-pick" id="themePick" role="group" aria-label="Theme"></div>
+    </div>
+    <h1>About</h1>
+    <div class="sub"><span>What the app shows, where the data comes from, and where to go for tickets.</span></div>
+  </header>
+
+  <div class="prose">
+    <section>
+      <h2>The Board: track odds at New York Penn</h2>
+      <p>For each NJ Transit train leaving New York Penn, the board shows the track it will most likely board on, before NJ Transit posts it. Odds start from how often each track is used for trains on that line at that time of day, nudged by the train's own record, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out.</p>
+      <p><b>Trains here!</b> means the train is already standing on that track at Penn. NJ Transit hasn't posted it yet, but trains almost always board where they wait.</p>
+      <p class="muted">Track assignments at Penn change a lot from day to day, so even a good pick is right only some of the time. The accuracy line at the top of the board shows how often the top pick was right over the last week.</p>
+    </section>
+
+    <section>
+      <h2>Station: any station, all day</h2>
+      <p>Pick any NJ Transit rail station to see every train leaving it that day, with the travel time and number of stops to the train's last stop. Tap a train to follow it stop by stop while it's moving.</p>
+      <p><b>On time</b> means less than 6 minutes late, counted over recent days of the same kind (weekday or weekend). A train shows "new" until it has at least 3 days of history.</p>
+      <p class="muted">Times come from NJ Transit's published timetable. Live delays update about every two minutes.</p>
+    </section>
+
+    <section>
+      <h2>History</h2>
+      <p>"App's call" is the last prediction shown before NJ Transit announced the track. <span class="legend" style="background:var(--posted)"></span>Green is a correct top pick; <span class="legend" style="background:var(--accent)"></span>blue means the right track was the app's second choice.</p>
+    </section>
+
+    <section>
+      <h2>NJ TRANSIT's own tools</h2>
+      <p>Buy tickets and check official departures with NJ TRANSIT. The app link opens the NJ TRANSIT app where your phone allows it, or its download page.</p>
+      <div class="links">
+        <a id="appLink" href="https://www.njtransit.com/app" rel="noopener">Buy tickets in the NJ TRANSIT app ↗</a>
+        <a class="ghost" href="https://www.njtransit.com/dv-to" rel="noopener">DepartureVision ↗</a>
+      </div>
+    </section>
+
+    <section>
+      <h2>The data</h2>
+      <p>Departure and train-position data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be complete, accurate or real time. Always check the station boards and announcements before you board.</p>
+      <p class="muted">Penn Track Odds is an independent, unofficial app. It is not affiliated with, endorsed by or licensed by NJ Transit or Amtrak.</p>
+    </section>
+  </div>
+</div>
+<script src="njt.js"></script>
+<script>document.getElementById("appLink").href = NJT.appUrl();</script>
+</body>
+</html>

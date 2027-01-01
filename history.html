@@ -117,7 +117,6 @@ ol.board > li + li { border-top: 1px solid var(--rule); }
 .bar .note.block { color: var(--blocked); }
 .empty { padding: 20px 12px; color: var(--muted); text-align: center; }
 
-footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
 @media (prefers-reduced-motion: no-preference) { .fill { transition: width .4s ease; } }
 
 /* Split-flap tiles: each character sits on its own tile with a hinge line across the middle. */
@@ -224,10 +223,7 @@ ol.habit-list { list-style: none; margin: 0; padding: 0; display: grid; grid-tem
     <ol class="habit-list" id="habits"></ol>
   </section>
 
-  <footer>
-    <span>"App's call" is the last prediction shown before NJ Transit announced the track. Green is a correct top pick; blue means the right track was the app's second choice.</span>
-    <span>Departure data is obtained from NJ Transit and stored on this app's own server. It may not be complete or real time.</span>
-  </footer>
+  <footer class="site-foot">Unofficial · not affiliated with NJ Transit · <a href="about.html">See About for more info</a></footer>
 </div>
 <script>
 // Departure History: announced tracks vs. the app's final prediction. Reads the read-only history feed.
