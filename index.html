@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Track Odds">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -145,14 +146,18 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
 .ampm { display: block; font: 600 0.66rem var(--f-data); color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
 .trk .n { font-size: 1.9rem; }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div class="wrap">
   <header>
+    <div class="topbar">
     <nav class="tabs" aria-label="Pages">
       <a href="./" aria-current="page">Board</a>
       <a href="history.html">History</a>
     </nav>
+    <div class="theme-pick" id="themePick" role="group" aria-label="Theme"></div>
+    </div>
     <h1>Penn Track Odds</h1>
     <div class="sub" id="status"><span>Loading the departure board…</span></div>
   </header>

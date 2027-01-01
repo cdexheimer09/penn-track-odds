@@ -1,0 +1,50 @@
+/* Shared by every page, loaded after the page's own styles. */
+
+/* Top bar: page tabs on the left, theme picker on the right. */
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.theme-pick { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); }
+.theme-pick button { font: 600 0.72rem var(--f-body); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 9px; cursor: pointer; }
+.theme-pick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* ---- Old school: a printed paper timetable / ticket ---------------------------------------- */
+:root[data-theme="classic"] {
+  --bg: #efe6cf; --surface: #faf4e3; --ink: #231a12; --muted: #6b5a45; --rule: #c9b68f;
+  --accent: #9b2b1f; --posted: #2f5d34; --posted-bg: #e1e3c4; --blocked: #9b2b1f;
+  --bar: #2a3f66; --bar-bg: #e4d8b8; --warn-bg: #f1dcaa; --warn-ink: #5e3d00;
+  --tile-bg: #faf4e3; --tile-fg: #231a12; --tile-posted: #2f5d34; --tile-hinge: transparent;
+  --f-display: "Old Standard TT", Georgia, "Times New Roman", serif;
+  --f-body: "Courier Prime", "Courier New", Courier, monospace;
+  --f-data: "Courier Prime", "Courier New", Courier, monospace;
+  color-scheme: light;
+}
+:root[data-theme="classic"] body {
+  background-color: var(--bg);
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(110, 80, 40, 0.07) 27px 28px);
+}
+:root[data-theme="classic"] h1 { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+:root[data-theme="classic"] header { border-bottom: 4px double var(--ink); padding-bottom: 10px; }
+:root[data-theme="classic"] .tabs a,
+:root[data-theme="classic"] .line-chip,
+:root[data-theme="classic"] .theme-pick,
+:root[data-theme="classic"] .theme-pick button { border-radius: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+:root[data-theme="classic"] .tabs a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+:root[data-theme="classic"] .lookup input,
+:root[data-theme="classic"] .lookup button,
+:root[data-theme="classic"] .btn { border-radius: 2px; }
+:root[data-theme="classic"] .lookup input { border: 1px solid var(--ink); }
+/* The list reads like a ticket: heavy border, offset shadow, perforated rows, a torn-off stub for the track. */
+:root[data-theme="classic"] ol.board,
+:root[data-theme="classic"] .card { border: 2px solid var(--ink); border-radius: 0; box-shadow: 4px 4px 0 rgba(35, 26, 18, 0.18); }
+:root[data-theme="classic"] ol.board > li + li { border-top: 1px dashed var(--rule); }
+:root[data-theme="classic"] .trk { border-left: 2px dashed var(--rule); padding-left: 10px; }
+:root[data-theme="classic"] .cols { font-family: var(--f-display); font-weight: 700; color: var(--ink); }
+:root[data-theme="classic"] .chip { border-radius: 0; }
+/* Printed numerals instead of split-flap tiles. */
+:root[data-theme="classic"] .flap { border: 1px solid var(--ink); border-radius: 0; }
+:root[data-theme="classic"] .flap.sep { border: 0; }
+:root[data-theme="classic"] .flap::after { display: none; }
+:root[data-theme="classic"] .bar .track-bg,
+:root[data-theme="classic"] .bar .fill { border-radius: 0; }
+:root[data-theme="classic"] .disrupt,
+:root[data-theme="classic"] .notice { border-radius: 0; border: 1px solid var(--warn-ink); }
+:root[data-theme="classic"] .trk.waiting .flap { color: var(--accent); border-color: var(--accent); }
