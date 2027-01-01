@@ -151,7 +151,6 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   <header>
     <nav class="tabs" aria-label="Pages">
       <a href="./" aria-current="page">Board</a>
-      <a href="picks.html">Picks</a>
       <a href="history.html">History</a>
     </nav>
     <h1>Penn Track Odds</h1>
@@ -173,7 +172,7 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   <ol class="board" id="board"><li class="empty">Loading the New York Penn departure board…</li></ol>
 
   <footer>
-    <span>Odds start from how often each track is used for NJ Transit trains on that line at that time of day, nudged by the train's own record, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. When NJ Transit's train-position feed shows the train already standing on a track at Penn (often 10–20 minutes before the track is posted), that track gets almost all the odds and the board says "Waiting here". Track assignments at Penn change a lot day to day, so even a good pick is right only some of the time.</span>
+    <span>Odds start from how often each track is used for NJ Transit trains on that line at that time of day, nudged by the train's own record, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. Track assignments at Penn change a lot day to day, so even a good pick is right only some of the time.</span>
     <span>Departure data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be real time; check the station boards before you board.</span>
     <span id="health"></span>
   </footer>
@@ -245,7 +244,7 @@ function animateFlaps(root) {
 
 function trackCell(r) {
   if (r.track) return `<div class="trk posted"><span class="n">${flapHTML(r.track, r.train_id + ":trk")}</span><span class="lbl">Posted</span></div>`;
-  if (r.at_track) return `<div class="trk waiting" title="The train is already standing on this track. NJ Transit hasn't posted it yet."><span class="n">${flapHTML(r.at_track, r.train_id + ":trk")}</span><span class="lbl">Waiting here</span><span class="alt">not posted</span></div>`;
+  if (r.at_track) return `<div class="trk waiting" title="The train is already standing on this track. NJ Transit hasn't posted it yet."><span class="n">${flapHTML(r.at_track, r.train_id + ":trk")}</span><span class="lbl">Trains here!</span><span class="alt">not posted</span></div>`;
   if (r.top_track) return `<div class="trk"><span class="n">${flapHTML(r.top_track, r.train_id + ":trk")}</span><span class="lbl">${pct(r.top_prob)} likely</span>${r.second_track ? `<span class="alt">or ${esc(r.second_track)} · ${pct(r.second_prob)}</span>` : ""}</div>`;
   return `<div class="trk"><span class="n">–</span><span class="lbl">No odds yet</span></div>`;
 }
