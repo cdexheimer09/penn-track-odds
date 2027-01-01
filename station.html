@@ -143,7 +143,6 @@ ol.stops { list-style: none; margin: 0; padding: 0; display: grid; }
 .stop .t .est { color: var(--blocked); font-weight: 700; }
 .empty { padding: 20px 12px; color: var(--muted); text-align: center; }
 .more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; text-align: center; padding: 10px; font: 600 0.82rem var(--f-body); color: var(--accent); }
-footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -171,6 +170,7 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   </form>
   <p class="notice" id="notice" hidden></p>
 
+  <div class="lines" id="dirs" role="group" aria-label="Filter by direction" hidden></div>
   <div class="lines" id="lines" role="group" aria-label="Filter by line"></div>
   <div class="tools" id="tools" hidden>
     <span id="count"></span>
@@ -178,10 +178,6 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   </div>
   <ol class="board" id="list"><li class="empty">Pick a station above.</li></ol>
 
-  <footer>
-    <span>Times are from NJ Transit's published timetable; live delays update about every two minutes. "On time" means under 6 minutes late, counted over recent days of the same kind (weekday or weekend).</span>
-    <span>Check the station boards before you board. This app is not affiliated with or licensed by NJ Transit.</span>
-  </footer>
 </div>
 
 <script>
@@ -205,6 +201,7 @@ async function rpc(name, args = {}) {
 function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
 
 let stations = [], station = null, day = null, data = null, lineFilter = "", open = null, tripCache = {};
+let dirFilter = store.get("penn.dir") || "";   // "", "to" (toward NYC) or "away"
 
 // Day picker: today plus the next 6 days.
 (function fillDays() {
@@ -246,6 +243,17 @@ function liveBadge(r) {
 }
 function durText(m) { return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
 
+function renderDirs() {
+  const rows = data?.rows || [];
+  const hasTo = rows.some(r => r.toward_nyc === true), hasAway = rows.some(r => r.toward_nyc === false);
+  const el = $("dirs");
+  if (!(hasTo && hasAway)) { el.hidden = true; el.innerHTML = ""; return; }
+  const chip = (v, label) => `<button type="button" class="line-chip" data-dir="${v}" aria-pressed="${dirFilter === v}">${label}</button>`;
+  el.innerHTML = chip("", "Both directions") + chip("to", "To NYC") + chip("away", "Away from NYC");
+  el.hidden = false;
+}
+$("dirs").addEventListener("click", (e) => { const b = e.target.closest("[data-dir]"); if (!b) return; dirFilter = b.dataset.dir; store.set("penn.dir", dirFilter); render(); });
+
 function renderLines() {
   const rows = data?.rows || [];
   const codes = [...new Map(rows.map(r => [r.line_code, r])).values()];
@@ -257,11 +265,14 @@ function renderLines() {
 $("lines").addEventListener("click", (e) => { const b = e.target.closest(".line-chip"); if (!b) return; lineFilter = b.dataset.line; render(); });
 
 function render() {
+  renderDirs();
   renderLines();
   const list = $("list");
   if (!data) return;
   const now = Date.now(), showGone = $("showGone").checked;
-  let rows = data.rows.filter(r => !lineFilter || r.line_code === lineFilter);
+  const dirOn = !$("dirs").hidden && dirFilter;
+  let rows = data.rows.filter(r => (!lineFilter || r.line_code === lineFilter)
+    && (!dirOn || (dirFilter === "to" ? r.toward_nyc === true : r.toward_nyc === false)));
   const gone = (r) => isToday() && (r.live?.passed_here || (!r.live && new Date(r.dep).getTime() < now - 2 * 60000));
   const hidden = showGone ? 0 : rows.filter(gone).length;
   if (!showGone) rows = rows.filter(r => !gone(r));

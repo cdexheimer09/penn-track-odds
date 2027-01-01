@@ -122,7 +122,6 @@ ol.board > li + li { border-top: 1px solid var(--rule); }
 .bar .note.block { color: var(--blocked); }
 .empty { padding: 20px 12px; color: var(--muted); text-align: center; }
 
-footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
 @media (prefers-reduced-motion: no-preference) { .fill { transition: width .4s ease; } }
 
 /* Split-flap tiles: each character sits on its own tile with a hinge line across the middle. */
@@ -177,11 +176,6 @@ footer { font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
   <div class="cols" aria-hidden="true"><span>Departs</span><span>Train</span><span>Track</span></div>
   <ol class="board" id="board"><li class="empty">Loading the New York Penn departure board…</li></ol>
 
-  <footer>
-    <span>Odds start from how often each track is used for NJ Transit trains on that line at that time of day, nudged by the train's own record, then tracks held by NJ Transit or Amtrak trains leaving near the same time are mostly ruled out. Track assignments at Penn change a lot day to day, so even a good pick is right only some of the time.</span>
-    <span>Departure data is obtained from NJ Transit and stored on this app's own server. It updates about once a minute and may not be real time; check the station boards before you board.</span>
-    <span id="health"></span>
-  </footer>
 </div>
 
 <script>
@@ -388,7 +382,6 @@ function applyBoard(data) {
   if (data.feed_state === "login_failed" || data.feed_state === "no_login") showNotice("The data collector can't log in to NJ Transit right now, so the board may be out of date.");
   else if (stale) showNotice("The board hasn't updated in over 5 minutes. NJ Transit's feed may be down.");
   else showNotice("");
-  $("health").textContent = data.trains_seen ? `${data.trains_seen} train departures recorded so far.` : "";
   renderDisruption(data.disruption, data.alerts || []);
   renderBoard();
   if (open && rows.some(r => r.train_id === open)) { delete detailCache[open]; loadDetail(open); }
